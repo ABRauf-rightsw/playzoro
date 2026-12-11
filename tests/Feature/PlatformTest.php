@@ -1,0 +1,369 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Http\Controllers\AdminController;
+use App\Http\Controllers\PortalController;
+use App\Models\Catalog;
+use App\Models\Payment;
+use App\Models\PlanRequest;
+use App\Models\Redemption;
+use App\Models\Referral;
+use App\Models\Reply;
+use App\Models\Role;
+use App\Models\User;
+use App\Notifications\LoginCode;
+use App\Services\GameService;
+use App\Services\MembershipService;
+use App\Services\MiningService;
+use App\Services\WalletService;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Validation\ValidationException;
+use Tests\TestCase;
+
+class PlatformTest extends TestCase
+{
+    public function test_reports_and_private_attachments()
+    {
+        $this->actingAs($u = $this->player());
+        \Storage::fake('local');
+        $this->post('/ticket', ['subject' => 'My question', 'message' => 'Test', 'category' => 'Mining', 'attachment' => UploadedFile::fake()->image('proof.png')])->assertRedirect();
+        $id = Reply::firstOrFail()->id;
+        $this->get('/file/support/'.$id)->assertDownload();
+        $this->actingAs($this->player())->get('/file/support/'.$id)->assertForbidden();
+        $this->actingAs($this->player(true));
+        foreach (['csv', 'xlsx', 'pdf'] as $extension) {
+            $this->get('/admin/users?export='.$extension)->assertDownload('report.'.$extension);
+        }
+    }
+
+    public function test_referral_only_once_and_rejected_reservation_released()
+    {
+        $this->travelTo('2026-12-10 05:00:00 UTC');
+        $owner = $this->player();
+        $friend = $this->player();
+        $settings = Catalog::item('rules');
+        $settings->update(['settings' => array_replace($settings->settings, ['referrals' => true, 'qualifying_sessions' => 1, 'redemption' => true, 'minimum' => 1])]);
+        Referral::create(['user_id' => $owner->id, 'friend_id' => $friend->id]);
+        MiningService::start($friend, '10:00');
+        $this->travel(1)->hours();
+        MiningService::complete();
+        $this->travel(1)->hours();
+        MiningService::start($friend, '12:00');
+        $this->travel(1)->hours();
+        MiningService::complete();
+        $this->assertSame(10, $owner->wallet->balance);
+        config(['zoro.payouts' => true]);
+        $method = Catalog::item('jazzcash');
+        $method->update(['active' => true, 'settings' => ['payout' => true, 'receipt' => false, 'details' => 'test']]);
+        $data = ['method' => $method->id, 'account' => 'Test', 'amount' => 10];
+        $this->actingAs($owner)->post('/action/redeem', $data)->assertRedirect();
+        $this->assertEquals(0, $owner->wallet->fresh()->balance);
+        $this->post('/action/redeem', $data)->assertSessionHasErrors('amount');
+        $this->assertDatabaseCount('redemptions', 1);
+        $id = Redemption::firstOrFail()->id;
+        $this->actingAs($this->player(true))->post('/decision/redemptions/'.$id, ['status' => 'Rejected'])->assertRedirect();
+        $this->assertEquals(10, $owner->wallet->fresh()->balance);
+    }
+
+    public function test_suspended_accounts_and_invalid_replays()
+    {
+        $u = $this->player();
+        $this->actingAs($u);
+        $round = $this->postJson('/play/'.Catalog::item('runner')->id)->assertOk()->json();
+        $this->postJson('/play/finish', ['token' => $round['token'], 'moves' => [[1, 0], [2, 0]]])->assertUnprocessable();
+        $this->assertDatabaseHas('game_sessions', ['status' => 'invalid']);
+        $u->suspended = true;
+        $u->save();
+        $this->get('/portal')->assertForbidden();
+    }
+
+    public function test_optional_email_challenge()
+    {
+        Notification::fake();
+        $u = $this->player();
+        $u->two_factor = true;
+        $u->save();
+        $this->post('/login', ['email' => $u->email, 'password' => 'password'])->assertRedirect('/login-code');
+        $this->assertGuest();
+        $this->get('/login-code')->assertOk();
+        $code = Notification::sent($u, LoginCode::class)->first()->code;
+        $this->post('/login-code', ['code' => '000000'])->assertSessionHasErrors('code');
+        $this->post('/login-code', ['code' => $code])->assertRedirect('/portal');
+        $this->assertAuthenticatedAs($u);
+    }
+
+    public function test_incompatible_plan_changes_are_rejected()
+    {
+        $this->actingAs($this->player(true));
+        $plan = Catalog::item('basic');
+        $fields = array_replace($plan->settings, ['benefits' => 'Play', 'starts' => '09:00,09:30']);
+        $data = ['name' => 'Basic', 'id' => $plan->id, 'position' => 1, 'fields' => $fields];
+        $this->post('/admin/plans', $data)->assertSessionHasErrors('fields');
+        $data['fields']['starts'] = '10:00,12:00,15:00';
+        $this->post('/admin/plans', $data)->assertSessionHasNoErrors();
+        $this->assertTrue($plan->fresh()->active);
+    }
+
+    public function test_operations_separates_running_and_due_sessions()
+    {
+        $this->travelTo('2026-12-10 05:00:00 UTC');
+        $player = $this->player();
+        MiningService::start($player, '10:00');
+        $this->actingAs($this->player(true));
+        $this->get('/admin/mining?state=running')->assertSee('Mining in progress ·');
+        $this->get('/admin/mining?state=waiting')->assertSee('No records match');
+        $this->travel(60)->minutes();
+        $this->get('/admin/mining?state=running')->assertSee('No records match');
+        $this->get('/admin/mining?state=waiting')->assertSee('Awaiting settlement ·');
+        MiningService::complete();
+        $this->get('/admin/mining?state=completed')->assertSee('Completed ·');
+    }
+
+    public function test_referral_list_names_the_invited_friend()
+    {
+        $owner = $this->player();
+        $friend = $this->player();
+        Referral::create(['user_id' => $owner->id, 'friend_id' => $friend->id]);
+        $this->actingAs($owner)->get('/portal/referrals')->assertSee((string) $friend->alias);
+    }
+
+    public function test_plan_editor_can_publish_and_disable_a_new_plan()
+    {
+        $this->actingAs($this->player(true));
+        $this->get('/admin/plans')->assertSee('Create plan')->assertSee('Edit plan');
+        $fields = array_replace(Catalog::item('premium')->settings, ['starts' => '10:00,12:00', 'benefits' => 'Games']);
+        $data = ['name' => 'Weekend pass', 'position' => 4, 'fields' => $fields, 'active' => true];
+        $this->post('/admin/plans', $data)->assertSessionHasNoErrors();
+        $item = Catalog::live('plans')->whereName('Weekend pass')->sole();
+        $this->get('/portal/plans')->assertSee('Weekend pass');
+        $data['id'] = $item->id;
+        $data['active'] = false;
+        $this->post('/admin/plans', $data)->assertSessionHasNoErrors();
+        $this->get('/portal/plans')->assertDontSee('Weekend pass');
+        $this->assertFalse($item->fresh()->active);
+    }
+
+    public function test_plan_request_times_are_displayed_in_pakistan_time(): void
+    {
+        $this->travelTo('2026-12-10 13:52:00 UTC');
+        $this->actingAs($this->player())->post('/action/request-plan', ['plan' => Catalog::item('pro')->id]);
+        $this->get('/portal/plans')->assertSee('10 Dec 2026, 6:52 PM PKT');
+        $this->actingAs($this->player(true))->get('/admin/plan-requests')->assertSee('10 Dec 2026, 6:52 PM PKT');
+        $this->travelTo('2026-12-10 19:05:00 UTC');
+        $this->post('/plan-requests/'.PlanRequest::sole()->id.'/decision', ['status' => 'Approved'])->assertRedirect();
+        $this->get('/admin/plan-requests')->assertSee('11 Dec 2026, 12:05 AM PKT');
+    }
+
+    public function test_plan_selection_queues_for_admin_without_payment_and_activates_only_once()
+    {
+        $user = $this->player();
+        $admin = $this->player(true);
+        $plan = Catalog::item('premium');
+        $this->actingAs($user)->get('/portal/plans')->assertSee('/action/request-plan')->assertDontSee('/portal/payments?plan=');
+        $this->post('/action/request-plan', ['plan' => $plan->id])->assertRedirect('/portal/plans');
+        $this->post('/action/request-plan', ['plan' => $plan->id])->assertRedirect('/portal/plans');
+        $this->assertDatabaseCount('plan_requests', 1);
+        $this->assertDatabaseCount('payments', 0);
+        $item = PlanRequest::sole();
+        $this->get('/portal/plans')->assertSee('Premium · Pending')->assertSee('Cancel request');
+        $this->assertSame(Catalog::item('basic')->id, MembershipService::current($user)->plan_id);
+        $url = '/plan-requests/'.$item->id.'/decision';
+        $this->post($url, ['status' => 'Approved'])->assertForbidden();
+        $this->actingAs($admin)->get('/admin/plan-requests?status=Pending')->assertSee($user->email)->assertSee('Approve &amp; activate', false);
+        $this->post($url, ['status' => 'Approved'])->assertRedirect();
+        $this->post($url, ['status' => 'Approved'])->assertStatus(409);
+        $this->assertSame($plan->id, MembershipService::current($user)->plan_id);
+        $this->actingAs($user)->get('/portal/plans')->assertSee('Premium · Approved');
+        $this->assertDatabaseCount('payments', 0);
+    }
+
+    public function test_customer_can_cancel_or_retry_after_rejection()
+    {
+        $user = $this->player();
+        $admin = $this->player(true);
+        $this->actingAs($user)->post('/action/request-plan', ['plan' => Catalog::item('premium')->id]);
+        $id = PlanRequest::sole()->id;
+        $this->actingAs($admin)->post('/plan-requests/'.$id.'/decision', ['status' => 'Rejected', 'decision' => 'Check details'])->assertRedirect();
+        $this->actingAs($user)->get('/portal/plans')->assertSee('Check details');
+        $this->post('/action/request-plan', ['plan' => Catalog::item('pro')->id])->assertRedirect();
+        $id = PlanRequest::max('id');
+        $this->post('/plan-requests/'.$id.'/decision', ['status' => 'Cancelled'])->assertRedirect();
+        $this->assertDatabaseHas('plan_requests', ['id' => $id, 'status' => 'Cancelled']);
+        $this->assertSame(1, $user->memberships()->count());
+    }
+
+    public function test_administrators_can_approve_their_own_plan_request(): void
+    {
+        $plan = Catalog::item('pro');
+        $admin = $this->player(true);
+        $this->actingAs($admin)->post('/action/request-plan', ['plan' => $plan->id])->assertRedirect();
+        $item = PlanRequest::sole();
+        $url = '/plan-requests/'.$item->id.'/decision';
+        $this->get('/admin/plan-requests')->assertSee('Approve &amp; activate', false)->assertSee('your own account');
+        $this->post($url, ['status' => 'Approved'])->assertRedirect();
+        $this->assertSame($plan->id, MembershipService::current($admin)->plan_id);
+        $this->assertSame($admin->id, $item->fresh()->reviewer_id);
+        $this->post($url, ['status' => 'Approved'])->assertStatus(409);
+
+        $staff = $this->player();
+        $staff->role()->associate(Role::whereName('Administrator')->firstOrFail());
+        $staff->save();
+        $this->actingAs($staff)->post('/action/request-plan', ['plan' => $plan->id])->assertRedirect();
+        $this->get('/admin/plan-requests?status=Pending')->assertSee('Approve &amp; activate', false)->assertSee('your own account');
+        $this->post('/plan-requests/'.PlanRequest::max('id').'/decision', ['status' => 'Approved'])->assertRedirect();
+        $this->assertSame($plan->id, MembershipService::current($staff)->plan_id);
+    }
+
+    private function player(bool $admin = false)
+    {
+        $u = User::factory()->create(['code' => str()->random(10), 'role_id' => Role::whereName($admin ? 'Super Administrator' : 'Registered User')->firstOrFail()->id]);
+        $u->wallet()->create();
+        MembershipService::current($u);
+
+        return $u;
+    }
+
+    public function test_mining_control_tracks_the_saved_session_until_credit()
+    {
+        $this->travelTo('2026-12-10 04:59:00 UTC');
+        $this->actingAs($user = $this->player());
+        $this->get('/portal/mining')->assertSee('Not started')->assertDontSee('action="/action/mine"', false);
+        $this->travel(1)->minutes();
+        $this->get('/portal/mining')->assertSee('Ready to mine')->assertSee('action="/action/mine"', false);
+        $this->post('/action/mine', ['time' => '10:00'])->assertRedirect();
+        $this->get('/portal/mining')->assertSee('Mining in progress')->assertSee('60:00')->assertDontSee('action="/action/mine"', false);
+        $this->post('/action/mine', ['time' => '10:00'])->assertStatus(409);
+        $this->travel(17)->minutes();
+        $this->get('/portal')->assertSee('43:00');
+        $this->travel(43)->minutes();
+        $this->get('/portal/mining')->assertSee('Session complete')->assertDontSee('data-due=', false);
+        MiningService::complete();
+        $this->assertSame(10, $user->wallet->fresh()->balance);
+        $this->assertDatabaseCount('mining_sessions', 1);
+    }
+
+    public function test_registration_and_login()
+    {
+        Notification::fake();
+        $data = ['name' => 'Test', 'email' => 'test@example.com', 'phone' => '0300-1234567', 'password' => 'test-secure-123', 'password_confirmation' => 'test-secure-123', 'terms' => 1];
+        $this->post('/register', $data)->assertRedirect('/portal');
+        $u = User::firstOrFail();
+        $this->assertSame('+923001234567', $u->phone);
+        $this->assertSame('Basic', MembershipService::current($u)->terms['name']);
+        $this->assertEquals(0, $u->wallet->balance);
+        $this->get('/portal')->assertRedirect('/verify-email');
+        $this->post('/logout');
+        $this->post('/register', array_merge($data, ['email' => 'new@example.com', 'phone' => '+923001234567']))->assertSessionHasErrors('phone');
+        $this->post('/login', $data)->assertRedirect('/portal');
+        $this->assertAuthenticatedAs($u);
+    }
+
+    public function test_every_player_and_admin_page()
+    {
+        $this->withoutExceptionHandling();
+        $this->actingAs($this->player(true));
+        foreach (array_keys(PortalController::NAV) as $tab) {
+            $this->get('/portal/'.$tab)->assertOk();
+        }
+        foreach (array_keys(AdminController::ACCESS) as $tab) {
+            $this->get('/admin/'.$tab)->assertOk();
+        }
+        foreach (['catch', 'runner', 'memory'] as $game) {
+            $this->get('/portal/games?game='.$game)->assertOk();
+        }
+    }
+
+    public function test_pakistan_windows_completion_after_logout_and_daily_cap()
+    {
+        $this->travelTo('2026-12-10 04:59:00 UTC');
+        $u = $this->player();
+        $this->actingAs($u);
+        $p = Catalog::item('basic');
+        $p->update(['settings' => array_replace($p->settings, ['cap' => 10])]);
+        $this->post('/action/mine', ['time' => '10:00'])->assertStatus(409);
+        $this->travel(1)->minutes();
+        $this->post('/action/mine', ['time' => '10:00'])->assertRedirect();
+        $this->post('/action/mine', ['time' => '10:00'])->assertStatus(409);
+        $this->post('/logout');
+        $this->travel(59)->minutes();
+        MiningService::complete();
+        $this->assertEquals(0, $u->wallet()->first()->balance);
+        $this->travel(1)->minutes();
+        $this->artisan('zoro:tick')->assertSuccessful();
+        MiningService::complete();
+        $this->assertEquals(10, $u->wallet()->first()->balance);
+        $this->assertCount(1, $u->transactions);
+        $this->travel(1)->hours();
+        $this->actingAs($u)->post('/action/mine', ['time' => '12:00'])->assertStatus(409);
+        $this->travelTo('2026-12-10 19:00:00 UTC');
+        $this->assertSame('2026-12-11', MiningService::windows($u)['10:00']['day']);
+    }
+
+    public function test_verified_payment_snapshot_and_expiration()
+    {
+        $user = $this->player();
+        $admin = $this->player(true);
+        $plan = Catalog::item('premium');
+        $method = Catalog::item('jazzcash');
+        $method->update(['active' => true, 'settings' => ['details' => 'Test', 'receipt' => false, 'payout' => false]]);
+        $data = ['plan' => $plan->id, 'method' => $method->id, 'account' => '123', 'sender' => 'Test', 'reference' => 'ABC', 'paid_on' => now()->toDateString()];
+        $this->actingAs($user)->post('/action/payment', $data + ['receipt' => UploadedFile::fake()->create('bad.php', 1, 'text/plain')])->assertSessionHasErrors('receipt');
+        $this->post('/action/payment', $data)->assertRedirect();
+        $p = Payment::firstOrFail();
+        $this->post('/decision/payments/'.$p->id, ['status' => 'Approved'])->assertForbidden();
+        $plan->update(['settings' => array_replace($plan->settings, ['price' => 500])]);
+        $this->actingAs($admin)->post('/decision/payments/'.$p->id, ['status' => 'Approved'])->assertRedirect();
+        $this->post('/decision/payments/'.$p->id, ['status' => 'Approved'])->assertStatus(409);
+        $this->assertSame(100, MembershipService::current($user)->terms['price']);
+        $this->actingAs($user)->post('/action/payment', $data)->assertSessionHasErrors('reference');
+        $data['reference'] = 'DEF';
+        $this->post('/action/payment', $data)->assertRedirect();
+        $this->actingAs($admin)->post('/decision/payments/'.Payment::max('id'), ['status' => 'Rejected'])->assertRedirect();
+        $this->assertCount(2, $user->memberships);
+        $this->travel(31)->days();
+        $this->assertSame('Basic', MembershipService::current($user)->terms['name']);
+    }
+
+    public function test_game_score_and_replay_protection()
+    {
+        $this->actingAs($u = $this->player());
+        $game = Catalog::item('catch');
+        $round = $this->postJson('/play/'.$game->id)->assertOk()->json();
+        $this->postJson('/play/finish', ['token' => $round['token'], 'moves' => [], 'score' => 999])->assertUnprocessable();
+        $moves = array_map(fn ($pair) => [$pair[0] - 50, $pair[1]], $round['events']);
+        $this->travel(46)->seconds();
+        $data = ['token' => $round['token'], 'moves' => $moves];
+        $this->postJson('/play/finish', $data)->assertOk()->assertJson(['reward' => 10]);
+        $this->postJson('/play/finish', $data)->assertStatus(409);
+        $this->assertEquals(10, $u->wallet->balance);
+        $this->assertSame([100, 600], GameService::replay('memory', [1, 1, 2, 2], [[0, 0], [200, 1], [400, 2], [600, 3]], 5000));
+        $this->assertSame([2, 3000], GameService::replay('runner', [[1500, 0], [3000, 0]], [[1300, 0]], 5000));
+    }
+
+    public function test_daily_claims_wallet_retries_and_authorization()
+    {
+        $this->actingAs($u = $this->player());
+        $this->get('/admin')->assertForbidden();
+        $this->post('/action/redeem')->assertForbidden();
+        $data = ['id' => Catalog::item('daily-checkin')->id];
+        $this->post('/action/claim', $data)->assertRedirect();
+        $this->post('/action/claim', $data)->assertStatus(409);
+        WalletService::post($u, 10, 'bonus', 'one');
+        WalletService::post($u, 10, 'bonus', 'one');
+        WalletService::post($u, -12, 'debit', 'two');
+        $this->assertEquals(3, $u->wallet->balance);
+        $this->expectException(ValidationException::class);
+        WalletService::post($u, -4, 'debit', 'three');
+    }
+
+    public function test_cms_escape_and_rights()
+    {
+        $item = Catalog::item('terms');
+        $data = ['name' => 'Updated', 'id' => $item->id, 'position' => 1, 'active' => 'on', 'fields' => ['body' => '<script>alert(1)</script>']];
+        $this->actingAs($this->player())->post('/admin/pages', $data)->assertForbidden();
+        $this->actingAs($this->player(true))->post('/admin/pages', $data)->assertRedirect();
+        $this->get('/policy/terms')->assertSee('Updated')->assertSee('&lt;script&gt;', false)->assertDontSee('<script>alert(1)', false);
+    }
+}

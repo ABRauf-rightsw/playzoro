@@ -1,0 +1,1 @@
+@props(['path','fields'=>[]])<form method="post" action="{{ $path }}">@csrf @foreach($fields as $key=>$value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach<button {{ $attributes }}>{{ $slot }}</button></form>

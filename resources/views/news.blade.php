@@ -1,0 +1,1 @@
+@foreach($list('announcements') as $news)@if($news->current()&&(!$news->settings['plan']||$news->settings['plan']==($plan['id']??null)))<article><h3>{{ $news->name }}</h3><p>{{ $news->settings['body'] }}</p></article>@endif @endforeach

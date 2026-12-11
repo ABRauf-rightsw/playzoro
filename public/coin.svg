@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="768" height="768" viewBox="0 0 400 400"><defs>
+<linearGradient id="rim" x2=".7" y2="1"><stop stop-color="#9c4a02"/><stop offset=".19" stop-color="#fff7a5"/><stop offset=".37" stop-color="#ffac17"/><stop offset=".52" stop-color="#fffed1"/><stop offset=".7" stop-color="#e88800"/><stop offset=".9" stop-color="#ffe777"/><stop offset="1" stop-color="#a54b00"/></linearGradient>
+<linearGradient id="face" x2=".9" y2=".7"><stop stop-color="#ffc538"/><stop offset=".32" stop-color="#ffde69"/><stop offset=".6" stop-color="#fba308"/><stop offset="1" stop-color="#a94600"/></linearGradient>
+<linearGradient id="mark" x2=".57" y2="1"><stop stop-color="#fffed5"/><stop offset=".42" stop-color="#ffec8b"/><stop offset=".72" stop-color="#ffb91a"/><stop offset="1" stop-color="#fff589"/></linearGradient>
+<path id="z" d="M113 104h194l-27 47-110 101h109l-27 46H62l30-51 108-97H86zM125 164l30 16-48 38zm116 75-28-17 47-39z"/>
+<path id="arc" d="M40 200a160 160 0 1 1 320 0a160 160 0 1 1-320 0"/>
+</defs>
+<circle cx="200" cy="200" r="196" fill="url(#rim)" stroke="#fff3a5" stroke-width="3"/><circle cx="200" cy="200" r="182" fill="url(#face)" stroke="#a65004" stroke-width="4"/><circle cx="200" cy="200" r="174" stroke="#fff59e" fill="none" stroke-width="3"/><circle cx="200" cy="200" r="141" stroke="#9c4e03" fill="url(#face)" stroke-width="5"/><circle cx="200" cy="200" r="135" stroke="#ffdf61" fill="none" stroke-width="2"/>
+<text font-family="Arial" font-weight="900" font-size="16" letter-spacing="5" fill="#873a01"><textPath href="#arc" startOffset="1%" textLength="995">✦ PLAY ZORO ✦ PLAY ZORO ✦ PLAY ZORO ✦ PLAY ZORO ✦ PLAY ZORO ✦ PLAY ZORO </textPath></text>
+<g transform="translate(14 0)"><use href="#z" y="13" fill="#9f4203" stroke="#914200" stroke-width="5"/><use href="#z" y="8" fill="#e28004" stroke="#ae5700" stroke-width="5"/><use href="#z" fill="url(#mark)" stroke="#fff7b8" stroke-width="3"/></g></svg>

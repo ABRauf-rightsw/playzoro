@@ -1,0 +1,166 @@
+.front-page {background:#070b0e}
+.front-page header {background:#060b0dec;border-bottom-color:#ffffff12}
+.front-page header .wrap {height:76px}
+.front-page .logo {font-size:27px;font-weight:750;letter-spacing:-1.45px}
+.front-page header nav a {position:relative;color:#ccdad6;font-size:14px}
+.front-page header nav a:hover {color:var(--mint)}
+.front-page header nav a:after {content:'';position:absolute;bottom:-10px;left:0;height:2px;width:0;background:var(--mint);transition:width .22s}
+.front-page header nav a:hover:after {width:100%}
+.front-page .btn {border-radius:999px}
+.front-page header .small {padding:10px 21px}
+.front-page header .quiet {margin-right:8px}
+.landing .hero {background:#060b0d url('/aurora.svg') center center/cover;border:0}
+.landing .hero:before {background:linear-gradient(90deg,#060a0df5 1%,#060b0dc2 26%,transparent 62%),linear-gradient(0deg,#070b0e,transparent 21%);mask-image:none}
+.landing .stage {min-height:0;grid-template-columns:50% 50%;padding:24px 0 48px}
+.landing .intro {padding:40px 0 54px}
+.landing .pill {padding:0;border:0;background:none;color:var(--mint);font-size:12px;letter-spacing:2.2px}
+.landing .pill b {width:8px;height:8px;box-shadow:0 0 0 5px #33ee9e12,0 0 16px #33ee9e}
+.landing .intro h1 {font-size:clamp(60px,6.5vw,94px);line-height:1.01;letter-spacing:-.077em;font-weight:700;margin:24px 0 20px}
+.landing .intro em {display:inline-block;color:var(--mint);background:linear-gradient(105deg,#aaffdb,var(--mint) 44%,#14e994);background-clip:text;-webkit-text-fill-color:transparent;padding:0 .09em .07em 0}
+.landing .intro p {max-width:460px;color:#b3c1c0;line-height:1.66;font-size:17px;margin-bottom:30px;text-wrap:pretty}
+.hero-actions .btn {padding:15px 25px;gap:15px;min-height:54px}
+.hero-actions .btn:first-child {box-shadow:0 4px 32px #12ea8c20}
+.hero-actions .ghost {background:#0e1718aa;border-color:#374240}
+.hero-actions .ghost:hover {background:#19352b;color:white}
+.landing .hint {color:#a5b3b2;margin-top:22px}
+.landing .hint span {width:3px;height:3px;border-radius:50%;background:#798986}
+.landing .core {width:113%;margin-left:-5%;filter:drop-shadow(0 0 40px #00b77c14)}
+.landing .core>* {pointer-events:none}
+.landing .machine {filter:drop-shadow(0 0 22px #16f79e33)}
+.landing .sat1 {left:6%;top:24%;width:9%;filter:blur(.65px) drop-shadow(4px 2px #bb640a)}
+.landing .sat2 {right:12%;top:12%;width:10%}
+.landing .sat3 {right:5%;top:59%;width:12%}
+.landing .sat4 {left:13%;top:64%;width:6.5%}
+.landing .core .orbit {position:absolute;inset:9% 13% 13%;border-radius:50%;border:1px solid #42ffad25;transform:rotate(-29deg);outline:1px dashed #63faca30;outline-offset:13px}
+ .core .orbit:before, .core .orbit:after {content:'';position:absolute;inset:2.5%;border-radius:50%;border:2px solid transparent;border-top-color:#66ffc752;border-bottom-color:#66ffc761;transform:rotate(39deg)}
+ .core .orbit:after {inset:8%;transform:rotate(-40deg);border-width:1px}
+.core .orbit i {position:absolute;width:6px;height:6px;background:#b3ffdc;box-shadow:0 0 9px 3px #39faaa;border-radius:100%}
+.core .orbit i:nth-child(1){top:10%;left:18%}.core .orbit i:nth-child(2){top:48%;right:0}.core .orbit i:nth-child(3){top:67%;left:3%}
+.landing .timetable {position:relative;display:flex;align-items:center;justify-content:space-between;gap:24px;padding:26px 32px;background:linear-gradient(105deg,#142320e8,#0d1518eb 55%,#0d1b1be8);border:1px solid #30403c;border-radius:20px;margin-top:-29px;box-shadow:0 18px 50px #0003;backdrop-filter:blur(18px)}
+.time-heading,.time-action,.times,.times>div,.tier-title,.glyph,.perks,.slot-list {display:flex;align-items:center;gap:14px}
+.glyph {width:48px;height:48px;flex-shrink:0;justify-content:center;border-radius:15px;color:var(--tier,var(--mint));background:color-mix(in srgb,currentColor 10%,transparent);border:1px solid color-mix(in srgb,currentColor 16%,transparent)}
+.glyph svg.lucide {width:23px;height:23px}
+.timetable h2,.tier-title h3 {margin:4px 0 0;font-size:21px;letter-spacing:-.035em}
+.timetable small,.plan-row small,.demo small,.game-copy small {display:block;line-height:1.5;font-size:12px;color:#94aaa5}
+.timetable .times {justify-content:space-evenly;flex:1;flex-wrap:wrap;gap:12px 20px;border-left:1px solid #ffffff1f;border-right:1px solid #ffffff1f;padding:10px 16px}
+.times>div {gap:9px;color:#bfcecc;font:600 16px var(--display);white-space:nowrap}
+.times span {display:block;width:6px;height:6px;background:#5a6f6d;border-radius:100%}
+.times .next {color:var(--mint)}
+.times .next span {background:var(--mint);box-shadow:0 0 10px #43f5a780}
+.times .live span {outline:4px solid #43f5a722}
+.time-action {gap:26px}
+.time-action strong {font-size:23px;display:block;letter-spacing:.02em;color:#f4fff9;font-variant-numeric:tabular-nums}
+.time-action svg.lucide {width:37px;height:37px;border:1px solid #37574f;border-radius:50%;padding:7px}
+.time-action:hover svg {background:var(--mint);color:#052117}
+.landing .section {padding:76px 0;border-color:#202b2b}
+.section-heading {margin-bottom:32px}
+.section-heading h2 {font-size:clamp(34px,3.3vw,49px);margin:0 0 10px;letter-spacing:-.06em}
+.section-heading p {margin:0;color:#a6b7b4;font-size:16px}
+.landing .steps {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr));gap:32px}
+.landing .step {background:none;border:none;border-radius:0;border-top:1px solid #334340;padding:25px 0 0}
+.landing .step small {color:#648179;font-size:17px;font-weight:500;letter-spacing:1px}
+.landing .step svg.lucide {background:none;width:34px;height:34px;padding:0;border-radius:0;stroke-width:1.65}
+.landing .step h3 {font-size:24px;letter-spacing:-.035em}
+.landing .step p {max-width:330px}
+.landing .demo {border:1px solid #263734;border-radius:18px;padding:18px 24px;background:#0e1918;margin-top:32px}
+.demo strong {font-size:19px;letter-spacing:-.02em}
+.demo progress {width:min(200px,30%)}
+.demo button {min-height:40px;font-size:14px;padding:10px 18px;border-radius:999px}
+.arena-grid .game {padding:0;overflow:hidden;background:#0f171a;transition:transform .25s,border-color .25s;display:flex;flex-direction:column}
+.arena-grid .game:hover {transform:translateY(-4px);border-color:#4a655d}
+.game .cover {overflow:hidden;aspect-ratio:380/180;color:var(--mint);background:radial-gradient(ellipse at center,#126b57,#09201e 85%)}
+.game.catch .cover {color:#ffcb57;background:radial-gradient(ellipse at center,#835017,#2b190b 85%)}
+.game.runner .cover {color:#61d1ff;background:radial-gradient(ellipse at center,#145075,#0b1a2c 85%)}
+.cover>* {width:100%;height:100%;object-fit:cover;transition:transform .45s}
+.game:hover .cover>* {transform:scale(1.05)}
+.game-copy {padding:24px;display:flex;flex:1;flex-direction:column}
+.game-copy h3 {margin:8px 0 0}
+.game-copy a {margin-top:auto;font-weight:750}
+.game-copy a svg {margin-left:4px}
+.plan-list {display:grid;gap:11px;container-type:inline-size}
+.plan-list .plan-option {padding:20px 24px;background:#0f1619;border:1px solid #263231;border-radius:17px;transition:border-color .18s}
+.plan-list .recommended {background:linear-gradient(110deg,#201e13,#10181a);border-color:color-mix(in srgb,var(--tier) 48%,#111)}
+.plan-list .plan-option:hover {border-color:var(--tier)}
+.plan-row {display:grid;grid-template-columns:1.4fr 1fr .86fr .86fr auto 155px;gap:20px;align-items:center}
+.plan-row .tier-title small {color:var(--tier);font-weight:700}
+.plan-row .price strong {font-size:22px;white-space:nowrap}
+.plan-row b {font:650 20px var(--display)}
+.plan-row .btn,.plan-row .reveal {font-size:14px;min-height:44px;padding:10px 12px;gap:7px;border-radius:24px}
+.plan-row .reveal {color:#d4e3e0;background:none;box-shadow:none}
+.reveal svg {transition:transform .2s}
+.reveal[aria-expanded=true] svg {transform:rotate(180deg)}
+.plan-terms {margin-top:18px;padding-top:12px;border-top:1px solid #ffffff17;font-size:14px}
+.plan-terms p {color:white;margin:0 0 8px}
+.plan-terms time {font-variant-numeric:tabular-nums;padding:3px 8px;background:#ffffff0a;border-radius:6px}
+.perks,.slot-list {flex-wrap:wrap;gap:10px;margin-top:14px}
+.perks span {display:flex;align-items:center;gap:6px;color:#b4c6c0}
+.perks svg.lucide {width:15px;color:var(--mint)}
+.paused {grid-column:span 2}
+.landing #stats,.landing #faq,.landing #contact {display:grid;grid-template-columns:36% 1fr;gap:7%}
+.numbers {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.numbers strong {font-size:clamp(30px,4vw,52px);color:var(--mint);display:block}
+.numbers span {font-size:14px;color:#9db2ad}
+.landing #faq details {padding:21px 0;background:none;border:0;border-bottom:1px solid #293330;border-radius:0;margin:0}
+.landing #faq summary {display:flex;justify-content:space-between;align-items:center;font-size:17px}
+.landing #faq summary:after {content:'+';font:500 26px var(--display);color:var(--mint)}
+.landing #faq details[open] summary:after {content:'−'}
+.front-page footer .row {align-items:flex-start}
+@container (max-width:880px){
+    .plan-list .plan-option {padding:18px}
+    .plan-row {grid-template-columns:1fr 1fr;gap:17px}
+    .plan-row .price,.plan-row>:nth-child(4) {text-align:right}
+    .plan-row .glyph {width:34px;height:34px;border-radius:10px}
+    .tier-title {gap:8px}
+    .tier-title h3,.plan-row .price strong {font-size:18px}
+    .plan-row .reveal {justify-content:start;padding:0}
+    .plan-row .btn {font-size:13px;padding:8px}
+}
+@media(max-width:1023px){
+    .landing .stage {grid-template-columns:54% 46%;padding:35px 0 62px}
+    .landing .intro h1 {font-size:6.9vw}
+    .landing .hero-actions .btn {font-size:13px;padding:12px 16px;gap:8px;min-height:46px}
+    .landing .core {width:132%;margin-left:-17%}
+    .landing .timetable {gap:16px;padding:22px}
+    .time-heading .glyph {display:none}
+    .timetable .times {gap:12px}
+    .times>div {font-size:14px;gap:5px}
+    .time-action {gap:10px}
+    .landing #stats,.landing #faq,.landing #contact {display:block}
+}
+@media(max-width:760px){
+    .front-page header .wrap {height:67px}
+    .front-page .logo {font-size:20px}
+    .front-page header .quiet {margin:0}
+    .front-page header .small {font-size:12px;padding:7px 12px;min-height:36px}
+    .landing .stage {padding:0 0 28px}
+    .landing .hero {background-position:74% center}
+    .landing .hero:before {background:linear-gradient(#060a0de6,transparent 65%,#070b0e)}
+    .landing .intro {padding:43px 0 0}
+    .landing .intro h1 {font-size:min(13.5vw,78px);margin:18px 0 10px}
+    .landing .intro p {margin:0 auto 22px;max-width:400px;font-size:15px}
+    .landing .pill {font-size:10px}
+    .landing .hero-actions .btn {padding:11px 14px;font-size:12px;gap:7px}
+    .landing .core {width:105%;margin:0 auto;left:-2.5%}
+    .landing .hint {margin-top:16px}
+    .landing .timetable {margin-top:-14px;display:grid;grid-template-columns:1fr auto;gap:16px;padding:18px}
+    .timetable .times {grid-area:2/1/3/3;padding:15px 0 0;border:0;border-top:1px solid #fff2;justify-content:space-between}
+    .timetable h2,.time-action strong {font-size:17px}
+    .time-action svg.lucide {width:28px;height:28px;padding:4px}
+    .landing .section {padding:46px 0}
+    .section-heading {margin-bottom:22px}
+    .section-heading p {font-size:14px}
+    .landing .steps {gap:20px}
+    .landing .step {padding-top:18px}
+    .landing .step h3 {margin:10px 0 4px;font-size:21px}
+    .landing .step p {max-width:none}
+    .landing .demo {padding:16px}
+    .numbers span {font-size:12px}
+    .numbers {align-items:flex-start}
+    .numbers>div {flex:1}
+}
+@media(max-width:370px){
+    .time-action svg.lucide {display:none}
+    .times>div {font-size:12px}
+    .landing .hero-actions .btn {padding:9px 11px}
+    .tier-title .glyph {display:none}
+}
