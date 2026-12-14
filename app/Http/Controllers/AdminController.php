@@ -21,6 +21,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 
 class AdminController
 {
@@ -152,12 +153,27 @@ class AdminController
                     $r->validate(['amount' => 'required|integer|between:-1000000,1000000', 'nonce' => 'required|uuid']);
                     WalletService::post($u, $r->integer('amount'), 'adjustment', 'admin:'.$r->nonce, $r->reason);
                     break;
-                case 'extend':case 'assign':Gate::authorize('plans');
+                case 'assign':
+                    Gate::authorize('plans');
                     abort_if($self, 403);
-                    $extend = $r->operation === 'extend';
-                    if ($extend) {
-                        $r->validate(['days' => 'required|integer|between:1,3650']);
-                    }MembershipService::assign($u, $extend ? MembershipService::current($u)->terms : Catalog::live('plans')->findOrFail($r->integer('plan'))->terms(), $r->reason, $extend ? $r->integer('days') : 0);
+                    $r->validate(['plan' => 'required|integer', 'membership_id' => 'required|integer|min:0']);
+                    $current = $u->memberships()->latest('id')->first();
+                    if ((int) $current?->id !== $r->integer('membership_id')) {
+                        throw ValidationException::withMessages(['plan' => 'This membership changed. Review the current plan and try again.']);
+                    }
+                    $target = Catalog::live('plans')->lockForUpdate()->find($r->integer('plan'));
+                    if (! $target || ($current && $current->plan_id == $target->id && (! $current->ends_at || $current->ends_at->isFuture()))) {
+                        throw ValidationException::withMessages(['plan' => 'Choose a different published plan.']);
+                    }
+                    MembershipService::assign($u, $target->terms(), $r->reason);
+                    $this->audit('Changed plan for user #'.$u->id, ($current?->terms['name'] ?? 'None').' to '.$target->name.' - '.$r->reason);
+                    $r->session()->flash('plan_message', $u->name.' is now on '.$target->name.'.');
+
+                    return;
+                case 'extend':Gate::authorize('plans');
+                    abort_if($self, 403);
+                    $r->validate(['days' => 'required|integer|between:1,3650']);
+                    MembershipService::assign($u, MembershipService::current($u)->terms, $r->reason, $r->integer('days'));
                     break;
                 case 'notify':$u->alert($r->reason);
                     break;
@@ -173,6 +189,6 @@ class AdminController
             $this->audit($r->operation.' user #'.$u->id, $r->reason);
         });
 
-        return back()->with('ok', 'Changes saved.');
+        return back()->with('ok', $r->session()->pull('plan_message', 'Changes saved.'));
     }
 }

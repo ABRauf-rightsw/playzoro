@@ -28,11 +28,20 @@
     @continue
 @endif
 @if($tab==='users')
+@php($canMove=$me->can('plans') && !$me->is($row) && ($me->allows('roles') || !count($row->role?->permissions??[])))
+@if($canMove)
+    @include('assign-plan')
+@endif
 <details class="person-record"><summary>
     <span><b>{{ $row->name }}</b><small>{{ $row->email }}</small></span>
     <span>{{ $row->role?->name }}<small>#{{ $row->id }} · {{ $row->suspended?'Suspended':'Active' }}</small></span>
     @can('plans')<span>{{ $row->latestMembership?->terms['name']??'No plan' }}<small>{{ $row->latestMembership?->ends_at?->isPast()?'Expired':($row->latestMembership?->ends_at?->tz(config('zoro.zone'))->format('d M Y')??($row->latestMembership?'Unlimited':'—')) }}</small></span>@endcan
-    <strong>Manage <i data-lucide="chevron-down"></i></strong>
+    <div class="flex flex-wrap gap-3 items-center">
+        @if($canMove)
+            <button type="button" aria-haspopup="dialog" aria-controls="move-plan-{{ $row->id }}" onclick="event.preventDefault();event.stopPropagation();document.getElementById(this.getAttribute('aria-controls')).showModal()"><i data-lucide="gem"></i>Assign plan</button>
+        @endif
+        <strong>Manage <i data-lucide="chevron-down"></i></strong>
+    </div>
 </summary>
 @else
 <details><summary>@if($tab==='mining'){{ $row->completed_at?'Completed':($row->due_at->isFuture()?'Mining in progress':'Awaiting settlement') }} · @endif#{{ $row->id }} · {{ $row->name??$row->action??$row->type??$row->status??('Player '.($row->user_id??'')) }} · {{ $row->created_at?->tz(config('zoro.zone'))->format('M d, H:i') }}</summary>
@@ -43,9 +52,9 @@
 @if($tab==='users')<p>{{ $row->role?->name }} @can('wallet') · {{ $row->wallet?->balance }} coins @endcan</p>
 <div class="flex flex-wrap gap-3">@foreach(['memberships','mining','rounds','payments','transactions'] as $key)@if(isset($nav[$key]))<a href="/admin/{{ $key }}?user_id={{ $row->id }}">{{ $nav[$key] }}</a>@endif @endforeach</div>
 <form action="/admin/users" method="post" x-data="{op:'notify'}">@csrf<input type="hidden" name="id" value="{{ $row->id }}"><input type="hidden" name="nonce" value="{{ Str::uuid() }}">
-<label>Action<select name="operation" x-model="op"><option value="notify">Send notification</option><option>{{ $row->suspended?'activate':'suspend' }}</option><option value="revoke">Revoke sessions</option>@can('wallet')<option value="adjust">Adjust coins</option>@endcan @can('plans')<option>assign</option><option>extend</option>@endcan @can('roles')<option>role</option>@endcan</select></label>
+<label>Action<select name="operation" x-model="op"><option value="notify">Send notification</option><option>{{ $row->suspended?'activate':'suspend' }}</option><option value="revoke">Revoke sessions</option>@can('wallet')<option value="adjust">Adjust coins</option>@endcan @can('plans')<option value="extend">Extend current plan</option>@endcan @can('roles')<option>role</option>@endcan</select></label>
 <label x-show="op==='adjust'">Signed coin amount<input name="amount" type="number"></label><label x-show="op==='extend'">Days<input name="days" type="number"></label>
-<label x-show="op==='assign'">Plan<select name="plan">@foreach($list('plans') as $p)<option value="{{ $p->id }}">{{ $p->name }}</option>@endforeach</select></label>
+
 <label x-show="op==='role'">Role<select name="role">@foreach($roles as $role)<option value="{{ $role->id }}">{{ $role->name }}</option>@endforeach</select></label>
 <label>Reason or message<input required name="reason"></label><button>Apply action</button></form>
 @elseif(in_array($tab,['payments','redemptions']))

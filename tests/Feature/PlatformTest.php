@@ -217,6 +217,34 @@ class PlatformTest extends TestCase
         $this->assertSame($plan->id, MembershipService::current($staff)->plan_id);
     }
 
+    public function test_admin_can_move_a_player_between_published_plans_once(): void
+    {
+        $player = $this->player();
+        $admin = $this->player(true);
+        $old = MembershipService::current($player);
+        $pro = Catalog::item('pro');
+        $payload = ['id' => $player->id, 'operation' => 'assign', 'membership_id' => $old->id, 'plan' => $pro->id, 'reason' => 'Customer request'];
+        $this->actingAs($player)->post('/admin/users', $payload)->assertForbidden();
+        $this->actingAs($admin)->get('/admin/users')->assertSee('Assign plan')->assertSee('move-plan-'.$player->id)->assertDontSee('move-plan-'.$admin->id.'"', false);
+        $this->post('/admin/users', array_replace($payload, ['id' => $admin->id]))->assertForbidden();
+        $this->post('/admin/users', $payload)->assertSessionHas('ok', $player->name.' is now on Pro.');
+        $current = MembershipService::current($player);
+        $this->assertSame($pro->id, $current->plan_id);
+        $this->assertNotNull($current->ends_at);
+        $this->post('/admin/users', $payload)->assertSessionHasErrors('plan');
+        $this->assertSame(2, $player->memberships()->count());
+        $payload['membership_id'] = $current->id;
+        $this->post('/admin/users', $payload)->assertSessionHasErrors('plan');
+        $disabled = Catalog::item('elite');
+        $disabled->update(['active' => false]);
+        $this->post('/admin/users', array_replace($payload, ['plan' => $disabled->id]))->assertSessionHasErrors('plan');
+        $payload['plan'] = $old->plan_id;
+        $this->post('/admin/users', $payload)->assertSessionHasNoErrors();
+        $this->assertNull(MembershipService::current($player)->ends_at);
+        $this->assertSame(3, $player->memberships()->count());
+        $this->assertSame(0, $player->wallet->balance);
+    }
+
     private function player(bool $admin = false)
     {
         $u = User::factory()->create(['code' => str()->random(10), 'role_id' => Role::whereName($admin ? 'Super Administrator' : 'Registered User')->firstOrFail()->id]);
