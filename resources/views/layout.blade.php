@@ -33,7 +33,7 @@
 <div class="menu-shade" x-show="menu" x-cloak @click="menu=false"></div>
 @if(!isset($nav))<div x-show="menu" x-cloak class="drawer lg:hidden">@foreach($menuLinks as $link)<a @click="menu=false" href="{{ $link->settings['path'] }}">{{ $link->name }}</a>@endforeach @auth<form method="post" action="/logout">@csrf<button>Log out</button></form>@endauth</div>@endif
 @if($site['maintenance'])<div class="notice">{{ $site['maintenance'] }}</div>@endif
-@if(session('ok')||$errors->any())<div role="alert" class="notice">{{ session('ok') ?: $errors->first() }}</div>@endif
+@if(session('ok')||$errors->any())<div @if($errors->any() && request()->is('admin/ads')) style="background:#401f27;color:#ffccd2" @endif role="alert" class="notice">{{ session('ok') ?: $errors->first() }}</div>@endif
 @if(isset($nav))
 @php($admin=request()->is('admin*'))
 <div class="shell wrap"><aside :class="{open:menu}" x-data="{find:''}">

@@ -53,6 +53,9 @@ class CatalogService
                 $settings['script'] = preg_replace('~^//~', 'https://', $settings['script'] ?? '');
             } else {
                 $settings['script'] = null;
+                if ($settings['provider'] === 'direct') {
+                    $settings['banner'] = null;
+                }
             }
         }
         if ($kind === 'media' && $r->hasFile('image')) {
@@ -86,7 +89,10 @@ class CatalogService
         }
         if ($kind === 'ads') {
             if ($settings['provider'] === 'adsterra' && ! preg_match('~^https://(?:[a-z0-9-]+\.)+[a-z]{2,}/([a-z0-9_-]{8,100})/invoke\.js$~iD', $settings['script'])) {
-                $fail('Use the HTTPS script URL ending in /your-unit-key/invoke.js from your 300 × 250 Adsterra banner.');
+                $fail('Ad not saved. This is not a 300 × 250 banner script. For a destination URL, select Direct link. For a banner, copy the HTTPS script URL ending in /your-unit-key/invoke.js.');
+            }
+            if ($settings['provider'] === 'direct' && ! filled($settings['url'])) {
+                $fail('Enter an HTTPS destination for this direct link.');
             }
             if ($settings['provider'] === 'banner' && (! filled($settings['banner']) || ! filled($settings['url']))) {
                 $fail('Provide a banner image and HTTPS destination.');

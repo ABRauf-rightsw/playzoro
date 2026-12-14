@@ -1,4 +1,11 @@
-@if(($creative->settings['provider']??'banner')==='adsterra')
+@if(($creative->settings['provider']??'banner')==='direct')
+    <a data-sponsor-link rel="sponsored noopener noreferrer" target="_blank" href="{{ $creative->settings['url'] }}" style="display:flex;flex-direction:column;align-items:center;gap:10px;padding:22px 14px;text-align:center;border-radius:12px;background:#13232a">
+        <img src="/sponsor-link.svg" width="38" height="38" alt="">
+        <b style="color:#eefaf8">{{ $creative->name }}</b>
+        <span>Visit sponsor ↗</span>
+        <small style="color:#b4c5ca">{{ parse_url($creative->settings['url'], PHP_URL_HOST) }} · Opens in a new tab</small>
+    </a>
+@elseif(($creative->settings['provider']??'banner')==='adsterra')
     @php
         $script=$creative->settings['script'];
         $unit=basename(dirname($script));

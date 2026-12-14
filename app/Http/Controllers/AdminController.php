@@ -154,6 +154,10 @@ class AdminController
             }
             if (config('zoro.catalog.'.$tab)) {
                 $item = CatalogService::save($r, $tab);
+                if ($tab === 'ads') {
+                    $r->session()->flash('saved_ad', $item->id);
+                    $r->session()->flash('admin_message', 'Ad saved · '.$item->name.' · '.($item->active ? 'Enabled' : 'Off'));
+                }
                 $this->audit('Saved '.$tab.' #'.$item->id, implode(',', array_keys($item->getChanges())));
 
                 return;

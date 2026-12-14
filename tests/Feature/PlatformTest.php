@@ -340,6 +340,37 @@ class PlatformTest extends TestCase
         $this->assertEquals(1, Log::whereUserId($admin->id)->whereAction('Added 500 coins to user #'.$user->id)->count());
     }
 
+    public function test_mining_ad_edits_distinguish_script_destination_and_button(): void
+    {
+        $player = $this->player();
+        $admin = $this->player(true);
+        $ad = Catalog::item('ad-mining');
+        $link = 'https://example.test/4/sample-key';
+        $input = ['id' => $ad->id, 'name' => 'Mining', 'active' => '1', 'position' => 0, 'fields' => ['placement' => 'mining', 'provider' => 'adsterra', 'script' => $link, 'plans' => [(string) Catalog::item('basic')->id]]];
+        $this->actingAs($admin)->from('/admin/ads')->post('/admin/ads', $input)->assertSessionHasErrors('fields')->assertSessionHasInput('fields.script', $link);
+        $this->assertFalse($ad->fresh()->active);
+        $this->get('/admin/ads')->assertOk()->assertSee('Use this URL as a direct link');
+        $input['fields']['provider'] = 'direct';
+        $input['fields']['url'] = 'javascript:alert(1)';
+        $this->post('/admin/ads', $input)->assertSessionHasErrors('url');
+        $input['fields']['url'] = $link;
+        $this->post('/admin/ads', $input)->assertSessionHasNoErrors();
+        $this->actingAs($player)->get('/portal/mining')->assertSee($link)->assertDontSee('data-break="mining-start"', false);
+        $input['fields']['placement'] = 'mining-start';
+        $this->actingAs($admin)->post('/admin/ads', $input)->assertSessionHasNoErrors();
+        $this->get('/admin/ads')->assertOk()->assertSee('Start mining · before session · Enabled');
+        foreach (['/portal', '/portal/mining'] as $path) {
+            $this->actingAs($player)->get($path)->assertSee('data-break="mining-start"', false)->assertSee($link)->assertSee('Visit sponsor');
+        }
+        $input['fields']['provider'] = 'adsterra';
+        $input['fields']['script'] = 'https://example.test/abc12345678/invoke.js';
+        $this->actingAs($admin)->post('/admin/ads', $input)->assertSessionHasNoErrors();
+        $this->actingAs($player)->get('/portal/mining')->assertSee('data-break="mining-start"', false)->assertSee('abc12345678/invoke.js')->assertDontSee($link);
+        unset($input['active']);
+        $this->actingAs($admin)->post('/admin/ads', $input)->assertSessionHasNoErrors();
+        $this->actingAs($player)->get('/portal')->assertDontSee('data-break="mining-start"', false);
+    }
+
     private function player(bool $admin = false)
     {
         $u = User::factory()->create(['code' => str()->random(10), 'role_id' => Role::whereName($admin ? 'Super Administrator' : 'Registered User')->firstOrFail()->id]);
