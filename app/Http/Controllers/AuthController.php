@@ -60,7 +60,7 @@ class AuthController
             RateLimiter::hit($key, 300);
             $r->session()->regenerate();
             $code = (string) random_int(100000, 999999);
-            $r->session()->put('login_challenge', ['user' => $user->id, 'hash' => hash_hmac('sha256', $code, $user->password), 'expires' => now()->addMinutes(5)->timestamp, 'remember' => $r->boolean('remember'), 'key' => $key]);
+            $r->session()->put('login_challenge', ['user' => $user->id, 'setup' => $this->needsAdminSetup($user), 'hash' => hash_hmac('sha256', $code, $user->password), 'expires' => now()->addMinutes(5)->timestamp, 'remember' => $r->boolean('remember'), 'key' => $key]);
             $user->notify(new LoginCode($code));
 
             return redirect('/login-code');
@@ -75,6 +75,12 @@ class AuthController
         $r->session()->regenerate();
 
         return redirect()->intended($r->user()->can('staff') ? '/admin' : '/portal');
+    }
+
+    private function needsAdminSetup(User $user): bool
+    {
+        return ! $user->hasVerifiedEmail() && $user->can('staff')
+            && Log::whereUserId($user->id)->whereKind('audit')->where('action', 'Production administrator created')->exists();
     }
 
     public function challenge(Request $r)
@@ -93,6 +99,12 @@ class AuthController
         $r->session()->forget('login_challenge');
         RateLimiter::clear($key);
         RateLimiter::clear($data['key']);
+        if (($data['setup'] ?? false) && $this->needsAdminSetup($u)) {
+            $r->session()->regenerate();
+
+            return redirect()->route('password.reset', ['token' => Password::createToken($u), 'email' => $u->email])
+                ->with('ok', 'Email confirmed. Set a new password before signing in.');
+        }
         Auth::login($u, $data['remember']);
         $r->session()->regenerate();
 
@@ -118,6 +130,9 @@ class AuthController
     public function reset(Request $r)
     {
         $status = Password::reset($r->validate(['email' => 'required|email', 'token' => 'required|string', 'password' => 'required|string|min:10|max:72|confirmed']), function ($u, $pass) {
+            if ($u->two_factor && $this->needsAdminSetup($u)) {
+                $u->email_verified_at = now();
+            }
             $u->forceFill(['password' => $pass, 'remember_token' => Str::random(60)])->save();
             DB::table('sessions')->whereUserId($u->id)->delete();
             event(new PasswordReset($u));
