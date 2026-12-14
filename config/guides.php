@@ -49,7 +49,7 @@ return [
         'heading' => 'Can you withdraw Play Zoro coins in Pakistan?',
         'intro' => 'Your wallet tracks virtual coins. PKR is the currency used for membership prices. A coin balance alone does not entitle you to a cash payment.',
         'sections' => [
-            'Who can collect coins?' => 'Register with a Pakistani mobile number and verify your email. Use one account. Check the rules on each game and the daily rewards page. A completed round can earn zero coins if the score is below the minimum or the daily cap has been reached.',
+            'Who can collect coins?' => 'Register with a Pakistani mobile number and email address. Use one account. Check the rules on each game and the daily rewards page. A completed round can earn zero coins if the score is below the minimum or the daily cap has been reached.',
             'What does a paid membership buy?' => 'Compare the PKR price, duration, session limits and features before you choose. Selecting a paid plan sends an admin request. It does not transfer money. Your current membership stays in place while the request is pending. You can cancel a pending request from Membership Plans.',
             'How do I check a transfer or ask for help?' => 'Only follow payment instructions shown in your account. If no method is available, do not send funds. Keep your reference, receipt and request number. For a duplicate charge or missing activation, open a support ticket. Staff review eligibility before any refund. Do not share your PIN or one-time code.',
             'Kya game ke coins se rozana kamai hoti hai?' => 'Coins game ke points hain. Paid plan lene se rozana rupay milne ki guarantee nahi hoti. Apni wallet mein maujooda sharaait check karein.',

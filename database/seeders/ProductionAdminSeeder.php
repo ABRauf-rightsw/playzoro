@@ -38,6 +38,6 @@ class ProductionAdminSeeder extends Seeder
             MembershipService::current($user);
             Log::create(['user_id' => $user->id, 'kind' => 'audit', 'action' => 'Production administrator created']);
         });
-        $this->command->info('Administrator created. Email sign-in code required.');
+        $this->command->info(config('zoro.email_verification') ? 'Administrator created. Email sign-in code required.' : 'Administrator created. Sign in with your email and password.');
     }
 }

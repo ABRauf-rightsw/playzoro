@@ -81,6 +81,7 @@ class PlatformTest extends TestCase
 
     public function test_optional_email_challenge()
     {
+        config(['zoro.email_verification' => true]);
         Notification::fake();
         $u = $this->player();
         $u->two_factor = true;
@@ -246,6 +247,7 @@ class PlatformTest extends TestCase
 
     public function test_registration_and_login()
     {
+        config(['zoro.email_verification' => true]);
         Notification::fake();
         $data = ['name' => 'Test', 'email' => 'test@example.com', 'phone' => '0300-1234567', 'password' => 'test-secure-123', 'password_confirmation' => 'test-secure-123', 'terms' => 1];
         $this->post('/register', $data)->assertRedirect('/portal');

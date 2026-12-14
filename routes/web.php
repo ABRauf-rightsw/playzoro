@@ -5,6 +5,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\PortalController;
 use App\Http\Controllers\PublicPageController;
 use App\Http\Middleware\Active;
+use App\Http\Middleware\EmailVerification;
 use App\Models\AdEvent;
 use App\Models\Catalog;
 use App\Models\GameSession;
@@ -28,7 +29,7 @@ Route::post('/ad/{ad}/{event}', function (Request $r, Catalog $ad, string $event
 
     return response()->noContent();
 })->middleware('throttle:30,1');
-Route::middleware('guest')->group(function () {
+Route::middleware([EmailVerification::class.':screen', 'guest'])->group(function () {
     Route::post('/login-code', [AuthController::class, 'challenge'])->middleware('throttle:6,1');
     foreach (['login-code' => 'challenge', 'login' => 'login', 'register' => 'register', 'forgot-password' => 'password.request', 'reset-password/{token}' => 'password.reset'] as $path => $name) {
         Route::view($path, 'auth')->name($name);
@@ -38,7 +39,7 @@ Route::middleware('guest')->group(function () {
     }
 });
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth');
-Route::middleware(['auth', Active::class])->group(function () {
+Route::middleware(['auth', Active::class, EmailVerification::class.':screen'])->group(function () {
     Route::view('/verify-email', 'auth')->name('verification.notice');
     Route::get('/verify-email/{id}/{hash}', function (EmailVerificationRequest $r) {
         $r->fulfill();
@@ -50,7 +51,7 @@ Route::middleware(['auth', Active::class])->group(function () {
 
         return back()->with('ok', 'Verification sent.');
     })->middleware('throttle:3,1')->name('verification.send');
-    Route::middleware(['verified', 'throttle:100,1'])->group(function () {
+    Route::middleware([EmailVerification::class, 'throttle:100,1'])->group(function () {
         Route::get('/portal/{tab?}', [PortalController::class, 'show'])->name('dashboard');
         Route::post('/action/{action}', [PortalController::class, 'act'])->middleware('throttle:30,1');
         Route::post('/play/{id}', [PortalController::class, 'play'])->middleware('throttle:20,1,arcade-');

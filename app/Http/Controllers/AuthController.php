@@ -37,7 +37,9 @@ class AuthController
 
             return $u;
         });
-        event(new Registered($u));
+        if (config('zoro.email_verification')) {
+            event(new Registered($u));
+        }
         Auth::login($u);
         $r->session()->regenerate();
 
@@ -51,7 +53,7 @@ class AuthController
         abort_if(RateLimiter::tooManyAttempts($key, 5), 429);
         $challenge = false;
         $loggedIn = Auth::attemptWhen($data + ['suspended' => false], function ($user) use (&$challenge) {
-            $challenge = (bool) $user->two_factor;
+            $challenge = config('zoro.email_verification') && $user->two_factor;
 
             return ! $challenge;
         }, $r->boolean('remember'));
@@ -72,7 +74,13 @@ class AuthController
             return back()->withErrors(['email' => 'Check your credentials or account status.']);
         }
         RateLimiter::clear($key);
+        $r->session()->forget('login_challenge');
         $r->session()->regenerate();
+        if (! config('zoro.email_verification') && $r->user()->can('staff')) {
+            $r->session()->forget('url.intended');
+
+            return redirect('/admin');
+        }
 
         return redirect()->intended($r->user()->can('staff') ? '/admin' : '/portal');
     }

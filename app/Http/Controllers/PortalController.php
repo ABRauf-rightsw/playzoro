@@ -106,7 +106,9 @@ class PortalController
                 break;
             case 'read':$u->unreadNotifications()->when($r->id, fn ($q) => $q->whereKey($r->id))->update(['read_at' => now()]);
                 break;
-            case 'protection':$r->validate(['current' => 'required|current_password']);
+            case 'protection':
+                abort_unless(config('zoro.email_verification'), 404);
+                $r->validate(['current' => 'required|current_password']);
                 $u->two_factor = ! $u->two_factor;
                 $u->setRememberToken(str()->random(60));
                 $u->save();

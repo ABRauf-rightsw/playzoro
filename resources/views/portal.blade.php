@@ -58,7 +58,9 @@
 @case('profile')
 <div class="grid md:grid-cols-2 gap-4"><article><h3>{{ $me->email }}</h3><p>{{ $me->phone }}</p><form method="post" action="/action/profile" enctype="multipart/form-data">@csrf<label>Name<input name="name" value="{{ $me->name }}"></label><label>Avatar<input type="file" name="avatar"></label><label><input type="checkbox" name="private" @checked($me->private)> Hide me from rankings</label><button>Save profile</button></form></article>
 <article><h3>Change password</h3><form method="post" action="/action/password">@csrf<label>Current password<input name="current" type="password" required></label><label>New password<input name="password" type="password" required></label><label>Confirm password<input name="password_confirmation" type="password" required></label><button>Change password</button></form></article></div>
+@if(config('zoro.email_verification'))
 <article><h3>Email sign-in protection</h3><form action="/action/protection" method="post">@csrf<label>Current password<input type="password" name="current" required></label><button>{{ $me->two_factor?'Disable':'Enable' }} email codes</button></form></article>
+@endif
 <h3>{{ count($sessions) }} sessions</h3><x-submit path="/action/revoke">Sign out other devices</x-submit><h3>Recent sign-ins</h3>@foreach($history as $entry)<p>{{ $entry->created_at->tz(config('zoro.zone')) }} · {{ $entry->ip }}</p>@endforeach @break
 @case('support')
 <article><form method="post" action="/ticket" enctype="multipart/form-data">@csrf<label>Category<select name="category"><option>Membership</option><option>Payment</option><option>Mining</option><option>Game</option><option>Account</option></select></label><label>Subject<input name="subject" required></label><label>Description<textarea name="message" required></textarea></label><label>Screenshot<input name="attachment" type="file"></label><button>Open ticket</button></form></article>@include('tickets')@break

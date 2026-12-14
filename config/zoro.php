@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'email_verification' => env('ZORO_EMAIL_VERIFICATION', true),
     'payouts' => env('ZORO_PAYOUTS', false),
     'zone' => 'Asia/Karachi',
     'permissions' => ['users', 'plans', 'finance', 'wallet', 'games', 'content', 'support', 'reports', 'security', 'settings', 'roles', 'rewards'],
