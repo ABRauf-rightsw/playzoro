@@ -25,7 +25,7 @@ use Illuminate\Validation\ValidationException;
 
 class AdminController
 {
-    const ACCESS = ['dashboard' => 'staff', 'users' => 'users', 'plans' => 'plans', 'plan-requests' => 'plans', 'memberships' => 'plans', 'mining' => 'plans', 'games' => 'games', 'rounds' => 'games', 'methods' => 'finance', 'payments' => 'finance', 'wallets' => 'wallet', 'transactions' => 'wallet', 'redemptions' => 'finance', 'rewards' => 'rewards', 'claims' => 'rewards', 'referrals' => 'rewards', 'ads' => 'content', 'ad-events' => 'content', 'site' => 'content', 'features' => 'content', 'sections' => 'content', 'menu' => 'content', 'pages' => 'content', 'media' => 'content', 'faqs' => 'content', 'announcements' => 'content', 'tickets' => 'support', 'roles' => 'roles', 'security' => 'security', 'audit' => 'security', 'settings' => 'settings', 'health' => 'settings'];
+    const ACCESS = ['dashboard' => 'staff', 'users' => 'users', 'plans' => 'plans', 'plan-requests' => 'plans', 'memberships' => 'plans', 'mining' => 'plans', 'games' => 'games', 'rounds' => 'games', 'methods' => 'finance', 'payments' => 'finance', 'coin-rate' => 'finance', 'wallets' => 'wallet', 'transactions' => 'wallet', 'redemptions' => 'finance', 'rewards' => 'rewards', 'claims' => 'rewards', 'referrals' => 'rewards', 'ads' => 'content', 'ad-events' => 'content', 'site' => 'content', 'features' => 'content', 'sections' => 'content', 'menu' => 'content', 'pages' => 'content', 'media' => 'content', 'faqs' => 'content', 'announcements' => 'content', 'tickets' => 'support', 'roles' => 'roles', 'security' => 'security', 'audit' => 'security', 'settings' => 'settings', 'health' => 'settings'];
 
     private function check($tab)
     {
@@ -39,7 +39,9 @@ class AdminController
         $nav = collect(self::ACCESS)->filter(fn ($p) => Gate::allows($p))->map(fn ($p, $key) => str($key)->replace('-', ' ')->headline());
         $fields = config('zoro.catalog.'.$tab);
         $data = compact('tab', 'nav', 'fields');
-        if ($fields) {
+        if ($tab === 'coin-rate') {
+            $data['rules'] = Catalog::rules();
+        } elseif ($fields) {
             $items = Catalog::whereKind($tab)->orderBy('position')->get();
             $data += compact('items');
         } elseif ($tab === 'dashboard') {
@@ -123,6 +125,15 @@ class AdminController
     {
         $this->check($tab);
         DB::transaction(function () use ($r, $tab) {
+            if ($tab === 'coin-rate') {
+                $r->validate(['coins_per_pkr' => 'required|integer|between:1,1000000']);
+                $rules = Catalog::whereSlug('rules')->lockForUpdate()->firstOrFail();
+                $rate = $r->integer('coins_per_pkr');
+                $this->audit('Updated coins per PKR', $rules->settings['coins_per_pkr'].' to '.$rate);
+                $rules->update(['settings' => array_replace($rules->settings, ['coins_per_pkr' => $rate])]);
+
+                return;
+            }
             if (config('zoro.catalog.'.$tab)) {
                 $item = CatalogService::save($r, $tab);
                 $this->audit('Saved '.$tab.' #'.$item->id, implode(',', array_keys($item->getChanges())));

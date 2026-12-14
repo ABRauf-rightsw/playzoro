@@ -37,7 +37,8 @@ class GameService
             }
             $token = Str::random(48);
             $seconds = $p['seconds'];
-            GameSession::create(['user_id' => $u->id, 'game_id' => $game->id, 'token' => hash('sha256', $token), 'rules' => $p + ['slug' => $slug], 'challenge' => $events, 'expires_at' => now()->addSeconds($seconds + 15), 'status' => 'playing']);
+            $adTime = AdPlacement::allowance(MembershipService::terms($plan), $game->id, $seconds);
+            GameSession::create(['user_id' => $u->id, 'game_id' => $game->id, 'token' => hash('sha256', $token), 'rules' => $p + ['slug' => $slug], 'challenge' => $events, 'expires_at' => now()->addSeconds($seconds + 15 + $adTime), 'status' => 'playing']);
 
             return compact('token', 'events', 'seconds', 'slug');
         });

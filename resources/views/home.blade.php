@@ -46,6 +46,7 @@
             </a>
         </div>
     @endif
+    <div class="wrap">@include('coin-rate',['rules'=>$list('settings')->first()->settings])</div>
     <x-ad placement="public"/>
     @foreach($sections as $section)
         @continue($section->slug==='news' && $publicNews->isEmpty())

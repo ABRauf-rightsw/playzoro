@@ -13,6 +13,7 @@ use App\Models\Reply;
 use App\Models\Role;
 use App\Models\User;
 use App\Notifications\LoginCode;
+use App\Services\AdPlacement;
 use App\Services\GameService;
 use App\Services\MembershipService;
 use App\Services\MiningService;
@@ -243,6 +244,37 @@ class PlatformTest extends TestCase
         $this->assertNull(MembershipService::current($player)->ends_at);
         $this->assertSame(3, $player->memberships()->count());
         $this->assertSame(0, $player->wallet->balance);
+    }
+
+    public function test_rate_is_shared_without_enabling_redemption(): void
+    {
+        $player = $this->player();
+        $this->actingAs($player)->post('/admin/coin-rate', ['coins_per_pkr' => 50])->assertForbidden();
+        $this->actingAs($this->player(true))->post('/admin/coin-rate', ['coins_per_pkr' => 0])->assertSessionHasErrors('coins_per_pkr');
+        $this->post('/admin/coin-rate', ['coins_per_pkr' => 50])->assertRedirect();
+        foreach (['/', '/portal', '/portal/wallet'] as $path) {
+            $this->actingAs($player)->get($path)->assertSee('50 coins = PKR 1')->assertSee('PKR 2')->assertSee('Cash withdrawals disabled');
+        }
+        $this->assertFalse(Catalog::rules()['redemption']);
+    }
+
+    public function test_game_breaks_follow_plans_games_and_timing(): void
+    {
+        $player = $this->player();
+        $admin = $this->player(true);
+        $basic = Catalog::item('basic');
+        $prism = Catalog::item('prism');
+        $ad = ['name' => 'Mid round', 'position' => 0, 'active' => 1, 'fields' => ['placement' => 'game-break', 'interval' => 60, 'duration' => 5, 'repeat' => 1, 'games' => [(string) $prism->id], 'plans' => [(string) $basic->id], 'provider' => 'adsterra', 'script' => '//ads.example.test/abcdef123456/invoke.js']];
+        $this->actingAs($admin)->post('/admin/ads', $ad)->assertSessionHasNoErrors();
+        $this->get('/admin/ads')->assertOk()->assertSee('Mid round');
+        $this->actingAs($player)->get('/portal/games?game=prism')->assertSee('data-break="game-break"', false)->assertSee('sandbox=')->assertSee('data-interval="60"', false);
+        $this->get('/portal/games?game=runner')->assertDontSee('data-break="game-break"', false);
+        $this->assertSame(12, AdPlacement::allowance($basic->terms(), $prism->id, 150));
+        $this->assertSame(0, AdPlacement::allowance($basic->terms(), $prism->id, 60));
+        MembershipService::assign($player, Catalog::item('premium')->terms(), 'Ad-free test');
+        $this->get('/portal/games?game=prism')->assertDontSee('data-break="game-break"', false);
+        $ad['fields']['script'] = 'javascript:alert(1)';
+        $this->actingAs($admin)->post('/admin/ads', $ad)->assertSessionHasErrors('fields');
     }
 
     private function player(bool $admin = false)

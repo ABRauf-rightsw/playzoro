@@ -21,7 +21,7 @@
             <p>{{ $rules['eligible']?'Eligibility is limited to selected plans.':'All plans can apply.' }} Check your wallet for available methods. Requests require review and the fee reduces the amount received.</p>
         @else
             <h2>Cash redemption is disabled</h2>
-            <p>You cannot withdraw coins to a bank account or mobile wallet. No withdrawal fee or exchange rate applies. Never pay someone to unlock a withdrawal.</p>
+            <p>You cannot withdraw coins to a bank account or mobile wallet. The reference rate is {{ number_format($rules['coins_per_pkr']) }} coins per PKR. No withdrawal fee applies while payouts are off. Never pay someone to unlock a withdrawal.</p>
         @endif
         </div>
     @elseif($slug==='mining-and-games' && $free?->settings['mining'])

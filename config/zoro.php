@@ -10,7 +10,7 @@ return [
         'methods' => ['details' => 'string', 'receipt' => 'boolean', 'payout' => 'boolean'],
         'games' => ['description' => 'string', 'icon' => 'string', 'category' => 'string', 'thumbnail' => 'nullable|string', 'difficulty' => 'integer|between:1,3', 'seconds' => 'integer|between:15,180', 'max' => 'integer|between:1,10000', 'divisor' => 'integer|between:1,10000', 'daily' => 'integer|min:1', 'plays' => 'integer|between:1,100', 'cooldown' => 'integer|min:0', 'minimum' => 'integer|min:1', 'plans' => 'array', 'featured' => 'boolean', 'leaderboard' => 'boolean', 'maintenance' => 'boolean'],
         'rewards' => ['metric' => 'in:checkin,streak,mining,games', 'target' => 'integer|min:1', 'coins' => 'integer|between:1,10000', 'icon' => 'string', 'expires' => 'nullable|date'],
-        'ads' => ['placement' => 'in:public,dashboard,mining,games,before,after,result,sidebar,mobile', 'banner' => 'string', 'url' => 'url:https', 'from' => 'nullable|date', 'until' => 'nullable|date', 'plans' => 'array'],
+        'ads' => ['placement' => 'in:public,dashboard,mining,games,before,after,result,sidebar,mobile,mining-start,game-start,game-break', 'banner' => 'nullable|string', 'url' => 'nullable|url:https', 'provider' => 'nullable|in:banner,adsterra', 'script' => 'nullable|string|max:500', 'interval' => 'nullable|integer|between:5,3600', 'duration' => 'nullable|integer|between:1,30', 'games' => 'array', 'repeat' => 'boolean', 'from' => 'nullable|date', 'until' => 'nullable|date', 'plans' => 'array'],
         'features' => ['body' => 'string', 'icon' => 'string'],
         'sections' => ['body' => 'string', 'icon' => 'string'],
         'pages' => ['body' => 'string'],

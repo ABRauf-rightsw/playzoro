@@ -4,6 +4,7 @@
 @import "./mining.css";
 @import "./workspace.css";
 @import "./reading.css";
+@import "./sponsor.css";
 @import "@fontsource-variable/manrope/index.css";
 @import "@fontsource-variable/space-grotesk/index.css";
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';

@@ -1,0 +1,54 @@
+@php
+    $places=['mining-start'=>'Before mining','game-start'=>'Before game','game-break'=>'During game','public'=>'Homepage','dashboard'=>'Dashboard','mining'=>'Mining page','games'=>'Games page','before'=>'Game instructions','after'=>'After game','result'=>'Game results','sidebar'=>'Sidebar','mobile'=>'Mobile footer'];
+@endphp
+<article>
+    <div class="row"><h3>Ad placements</h3><a href="/admin/ad-events">View activity ↗</a></div>
+    <p>Use separate campaigns for mining, game starts and timed breaks. The first eligible ad by position wins each break. Ad-free plans are always excluded.</p>
+    <p>Breaks only appear in rounds longer than the interval. A 60-second break fits a 75-second round, but not a 45-second round.</p>
+</article>
+@foreach(collect([null])->concat($items) as $ad)
+    @php
+        $retry=$errors->any() && (string)old('id')===(string)$ad?->id;
+        $s=$retry?old('fields',[]):($ad?->settings??[]);
+        $placement=$s['placement']??'mining-start';
+        $provider=$s['provider']??'banner';
+    @endphp
+    <details class="campaign" @if($retry) open @endif>
+        <summary>{{ $ad?->name??'＋ Create ad' }} @if($ad) · {{ $places[$placement]??$placement }} · {{ $ad->active?'Enabled':'Off' }} @if($placement==='game-break') · {{ $s['interval']??60 }}s @endif @endif</summary>
+        <form action="/admin/ads" method="post" x-data="{place: @js($placement), source: @js($provider)}">
+            @csrf
+            <input type="hidden" name="id" value="{{ $ad?->id }}">
+            <div class="grid md:grid-cols-2 gap-4">
+                <label>Campaign name<input required name="name" value="{{ $retry?old('name'):$ad?->name }}"></label>
+                <label>Position · lowest first<input required type="number" min="0" name="position" value="{{ $retry?old('position'):($ad?->position??0) }}"></label>
+                <label>Placement<select x-model="place" name="fields[placement]">@foreach($places as $key=>$label)<option value="{{ $key }}" @selected($placement===$key)>{{ $label }}</option>@endforeach</select></label>
+                <label>Ad source<select x-model="source" name="fields[provider]"><option value="banner">Image &amp; link</option><option value="adsterra" @selected($provider==='adsterra')>Adsterra · 300 × 250</option></select></label>
+            </div>
+            <div x-show="source==='banner'">
+                <label>Banner image URL or local path<input name="fields[banner]" value="{{ $s['banner']??'' }}" :required="source==='banner'"></label>
+                <label>Destination URL (HTTPS)<input name="fields[url]" value="{{ $s['url']??'' }}" :required="source==='banner'"></label>
+            </div>
+            <div x-show="source==='adsterra'" x-cloak>
+                <label>Adsterra banner script URL<input name="fields[script]" value="{{ $s['script']??'' }}" :required="source==='adsterra'" placeholder="https://…/your-unit-key/invoke.js"></label>
+                <small>Copy only the src URL from your 300 × 250 iframe banner. Use an approved unit for this placement. No HTML, popunders or forced clicks.</small>
+            </div>
+            <div x-show="['game-start','game-break','mining-start'].includes(place)" x-cloak>
+                <label>Ad duration in seconds (1–30)<input type="number" name="fields[duration]" min="1" max="30" value="{{ $s['duration']??5 }}"></label>
+                <small>Before play, Continue unlocks when the timer ends. During play, the game pauses and resumes automatically.</small>
+            </div>
+            <div x-show="place==='game-break'" x-cloak>
+                <label>Show after this many seconds of play<input type="number" name="fields[interval]" min="5" max="3600" value="{{ $s['interval']??60 }}"></label>
+                <label><input type="checkbox" name="fields[repeat]" @checked($s['repeat']??false)> Repeat at this interval</label>
+            </div>
+            <div x-show="['game-start','game-break'].includes(place)" x-cloak>
+                <b>Games · leave empty for all</b>
+                <div class="flex gap-4 flex-wrap">@foreach($list('games') as $choice)<label><input type="checkbox" name="fields[games][]" value="{{ $choice->id }}" @checked(in_array($choice->id,$s['games']??[]))> {{ $choice->name }}</label>@endforeach</div>
+            </div>
+            <b>Plans · leave empty for all ad-supported plans</b>
+            <div class="flex gap-4 flex-wrap">@foreach($list('plans') as $choice)<label><input type="checkbox" name="fields[plans][]" value="{{ $choice->id }}" @checked(in_array($choice->id,$s['plans']??[]))> {{ $choice->name }} {{ $choice->settings['ads']?'':'(ad-free)' }}</label>@endforeach</div>
+            <div class="grid md:grid-cols-2 gap-4">@foreach(['from'=>'Start','until'=>'End'] as $key=>$label)<label>{{ $label }} · PKT (optional)<input type="datetime-local" name="fields[{{ $key }}]" value="{{ !empty($s[$key])?str_replace(' ','T',substr($s[$key],0,16)):'' }}"></label>@endforeach</div>
+            <label><input type="checkbox" name="active" @checked($retry?old('active'):$ad?->active)> Enabled</label>
+            <button>Save ad</button>
+        </form>
+    </details>
+@endforeach

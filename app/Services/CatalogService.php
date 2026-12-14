@@ -29,9 +29,31 @@ class CatalogService
                 $value = $r->boolean('fields.'.$key);
             }
             if (str_starts_with($rule, 'array')) {
-                $value = collect(explode(',', (string) $value))->map(fn ($s) => trim($s))->filter(fn ($s) => $s !== '')->values()->all();
+                $value = collect(is_array($value) ? $value : explode(',', (string) $value))->map(fn ($s) => trim($s))->filter(fn ($s) => $s !== '')->values()->all();
             }
             $settings[$key] = $value;
+        }
+        if ($kind === 'ads') {
+            $settings['provider'] ??= 'banner';
+            if (! in_array($settings['placement'], ['game-start', 'game-break'], true)) {
+                $settings['games'] = [];
+            }
+            foreach (['from', 'until'] as $date) {
+                if (is_string($settings[$date])) {
+                    $settings[$date] = str_replace('T', ' ', $settings[$date]);
+                }
+            }
+            if ($settings['from'] && $settings['until'] && $settings['from'] >= $settings['until']) {
+                throw ValidationException::withMessages(['until' => 'Ad end time must follow its start time.']);
+            }
+            $settings['interval'] ??= 60;
+            $settings['duration'] ??= 5;
+            if ($settings['provider'] === 'adsterra') {
+                $settings['banner'] = $settings['url'] = null;
+                $settings['script'] = preg_replace('~^//~', 'https://', $settings['script'] ?? '');
+            } else {
+                $settings['script'] = null;
+            }
         }
         if ($kind === 'media' && $r->hasFile('image')) {
             $image = imagecreatefromstring(file_get_contents($r->file('image')->path()));
@@ -61,6 +83,22 @@ class CatalogService
             if (! empty($settings[$key]) && ! preg_match('~^(?:/(?!/)[a-zA-Z0-9_./#-]+|https://[a-zA-Z0-9./_?#=&%-]+)$~D', $settings[$key])) {
                 $fail('Use a local path or HTTPS address.');
             }
+        }
+        if ($kind === 'ads') {
+            if ($settings['provider'] === 'adsterra' && ! preg_match('~^https://(?:[a-z0-9-]+\.)+[a-z]{2,}/([a-z0-9_-]{8,100})/invoke\.js$~iD', $settings['script'])) {
+                $fail('Use the HTTPS script URL ending in /your-unit-key/invoke.js from your 300 × 250 Adsterra banner.');
+            }
+            if ($settings['provider'] === 'banner' && (! filled($settings['banner']) || ! filled($settings['url']))) {
+                $fail('Provide a banner image and HTTPS destination.');
+            }
+            foreach (['plans', 'games'] as $group) {
+                $ids = $settings[$group];
+                if ($ids && (count(array_filter($ids, 'ctype_digit')) !== count($ids) || Catalog::whereKind($group)->whereIn('id', $ids)->count() !== count($ids))) {
+                    $fail('Select valid '.$group.'.');
+                }
+            }
+            $settings['duration'] = (int) $settings['duration'];
+            $settings['interval'] = (int) $settings['interval'];
         }
         if ($kind === 'plans') {
             if (($item->slug === 'basic') !== ($settings['price'] === 0) || ($item->slug === 'basic' && $settings['days'])) {

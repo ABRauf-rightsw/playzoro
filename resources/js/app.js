@@ -26,6 +26,18 @@ if(firstPoster){
 }
 document.querySelectorAll('[data-ad]').forEach(el=>{
  const track=event=>fetch('/ad/'+el.dataset.ad+'/'+event,{method:'POST',keepalive:true,headers:{'X-CSRF-TOKEN':document.querySelector('meta[name=csrf-token]').content}})
- el.addEventListener('click',()=>track('click'))
- const obs=new IntersectionObserver(([e])=>{if(e.intersectionRatio>=.5){track('impression');obs.disconnect()}},{threshold:.5});obs.observe(el)
+ el.querySelector('[data-sponsor-link]')?.addEventListener('click',()=>track('click'))
+ const frame=el.querySelector('iframe')
+ let visible=false, loaded=!frame
+ function count(){
+  if(visible&&loaded){track('impression');obs.disconnect();window.removeEventListener('message',network)}
+ }
+ function network(event){
+  if(event.source!==frame.contentWindow)return
+  if(event.data==='zoro-ad-loaded'){loaded=true;count()}
+  if(event.data==='zoro-ad-error'){obs.disconnect();el.hidden=true;window.removeEventListener('message',network)}
+ }
+ const obs=new IntersectionObserver(([e])=>{visible=e.intersectionRatio>=.5;count()},{threshold:.5})
+ if(frame)window.addEventListener('message',network)
+ obs.observe(el)
 })

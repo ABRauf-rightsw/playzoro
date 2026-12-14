@@ -1,5 +1,6 @@
 import {sky,gem,coin,runner,planet,ship,ring,catcher,spark,rect} from './arcade/art'
 import {orbit,memory,action} from './arcade/modes'
+import {showSponsor} from './sponsor'
 import {prism} from './arcade/prism'
 
 export function arena(root) {
@@ -13,6 +14,9 @@ export function arena(root) {
  ctx.scale(2,2)
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
  let active=false,round,mode,started,frameId,keys=false,moves=[],particles=[],messageUntil=0
+ const intermission=document.querySelector('template[data-break="game-break"]')
+ const interval=Number(intermission?.dataset.interval||60)*1000
+ let nextBreak=Infinity
  let remaining=Number(root.dataset.remaining)
  const elapsed=()=>Math.floor(performance.now()-started)
  const instruction=get('.start-panel p').textContent
@@ -77,6 +81,18 @@ export function arena(root) {
  function animate(){
   if(!active)return
   const total=round.seconds*1000,t=Math.min(total,elapsed())
+  if(t>=nextBreak && t<total){
+   active=false
+   const paused=performance.now()
+   nextBreak=intermission.dataset.repeat==='1'?nextBreak+interval:Infinity
+   showSponsor('game-break','Resume game',true).finally(()=>{
+    started+=performance.now()-paused
+    active=true
+    canvas.focus({preventScroll:true})
+    animate()
+   })
+   return
+  }
   background(t)
   const result=mode.draw(ctx,t,keys)
   particles=particles.filter(p=>{
@@ -125,7 +141,12 @@ export function arena(root) {
  }
  startButton.onclick=async()=>{
   if(active||!remaining)return
-  startButton.disabled=true;startButton.textContent='Starting…'
+  startButton.disabled=true
+  if(!await showSponsor('game-start','Start game')){
+   startButton.disabled=false
+   return
+  }
+  startButton.textContent='Starting…'
   try{
    round=await send(root.dataset.id,{level:Number(get('select')?.value||1)})
    moves=[];particles=[];keys=false
@@ -135,6 +156,7 @@ export function arena(root) {
    status.textContent=instruction
    canvas.focus({preventScroll:true})
    get('.game-screen').scrollIntoView({block:'center',behavior:'instant'})
+   nextBreak=intermission?interval:Infinity
    started=performance.now();active=true;animate()
   }catch(error){status.textContent=error.message;startButton.textContent='Try again';startButton.disabled=false}
  }

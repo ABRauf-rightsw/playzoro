@@ -1,3 +1,5 @@
+import {showSponsor} from './sponsor'
+
 const panel = document.querySelector('[data-mining]')
 if (panel) {
     const loaded = Date.now()
@@ -19,7 +21,16 @@ if (panel) {
         }
     }
     document.querySelectorAll('form[action="/action/mine"]').forEach(form => {
-        form.addEventListener('submit', () => {
+        let ready = false
+        form.addEventListener('submit', async event => {
+            if (!ready && document.querySelector('template[data-break="mining-start"]')) {
+                event.preventDefault()
+                if (await showSponsor('mining-start', 'Start mining')) {
+                    ready = true
+                    form.requestSubmit()
+                }
+                return
+            }
             leaving = true
             const button = form.querySelector('button')
             button.disabled = true

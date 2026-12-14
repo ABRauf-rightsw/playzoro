@@ -3,6 +3,7 @@
 @if($tab==='overview')
 @include('news')
 @include('overview')
+@include('coin-rate')
 <x-ad placement="dashboard" :plan="$plan"/>
 @endif
 @if(in_array($tab,['mining','overview']))
@@ -10,6 +11,7 @@
 @endif
 @if(isset($entries))
 @if($tab==='wallet')
+@include('coin-rate')
 <div class="metrics">@foreach(['Balance'=>$me->wallet->balance,'Total credits'=>$earned,'Total debits'=>$spent]+$totals->all() as $key=>$v)<article>{{ ucfirst($key) }}<h3>{{ number_format($v) }}</h3></article>@endforeach</div>
 @if(config('zoro.payouts')&&$rules['redemption'])
 <article><h3>Redeem coins</h3><p>{{ $rules['coins_per_pkr'] }} coins per PKR · Fee PKR {{ $rules['fee_pkr'] }}</p><form method="post" action="/action/redeem">@csrf<label>Coins<input name="amount" required type="number"></label><label>Method<select name="method">@foreach($list('methods') as $method)@if($method->settings['payout'])<option value="{{ $method->id }}">{{ $method->name }}</option>@endif @endforeach</select></label><label>Account<input name="account" required></label><button>Reserve and request</button></form></article>
@@ -65,5 +67,8 @@
 @case('support')
 <article><form method="post" action="/ticket" enctype="multipart/form-data">@csrf<label>Category<select name="category"><option>Membership</option><option>Payment</option><option>Mining</option><option>Game</option><option>Account</option></select></label><label>Subject<input name="subject" required></label><label>Description<textarea name="message" required></textarea></label><label>Screenshot<input name="attachment" type="file"></label><button>Open ticket</button></form></article>@include('tickets')@break
 @endswitch
+@if(in_array($tab,['overview','mining']) || ($tab==='games' && isset($game)))
+    @include('ad-breaks')
+@endif
 <div class="md:hidden"><x-ad placement="mobile" :plan="$plan"/></div>
 @endsection

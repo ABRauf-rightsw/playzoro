@@ -5,6 +5,10 @@
 @elseif($tab==='plans')
 @include('manage-plans')
 @elseif($tab==='health')@foreach($health as $name=>$value)<div class="line row">{{ $name }}<b>{{ $value }}</b></div>@endforeach
+@elseif($tab==='coin-rate')
+    @include('coin-rate')
+@elseif($tab==='ads')
+    @include('ad-manager')
 @elseif($fields)
 <p>List fields use commas. Dates and start times use Pakistan time. Image paths come from the media library.</p>
 @if(!in_array($tab,['games','site','settings']))<details><summary>＋ Add {{ str($tab)->singular() }}</summary>@include('editor',['item'=>null])</details>@endif
