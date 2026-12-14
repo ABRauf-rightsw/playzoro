@@ -11,6 +11,35 @@
     }
     $refresh = $changes->filter(fn($t) => $t->gt($now))->min();
 @endphp
+@if($tab==='overview')
+<section class="pz-mine pz-card" data-mining data-now="{{ $now->timestamp }}" data-refresh="{{ $refresh->timestamp }}">
+    <div class="pz-heading"><h3><i data-lucide="pickaxe"></i> Mining</h3><a href="/portal/mining">Schedule <i data-lucide="chevron-right"></i></a></div>
+    @foreach($running as $run)
+        @php($left=max(0,$run->due_at->timestamp-$now->timestamp))
+        @php($duration=max(1,$run->due_at->timestamp-$run->created_at->timestamp))
+        <small>Mining in progress · +{{ $run->reward }} coins</small>
+        <strong role="timer" data-due="{{ $run->due_at->timestamp }}" data-duration="{{ $duration }}">{{ sprintf('%02d:%02d',intdiv($left,60),$left%60) }}</strong>
+        <progress aria-label="Session progress" value="{{ max(0,$duration-$left) }}" max="{{ $duration }}"></progress>
+    @endforeach
+    @if($available->isNotEmpty())
+        <strong>Ready to mine</strong>
+        <small>{{ $plan['minutes'] }} min · +{{ $available->first()['reward'] }} coins</small>
+        <x-submit path="/action/mine" :fields="['time'=>$available->keys()->first()]"><i data-lucide="circle-play"></i>Start mining</x-submit>
+    @elseif($running->isEmpty())
+        @if($plan['mining'])
+        <small>{{ $done===count($windows)?'All sessions complete · ':'' }}Next session {{ $next->isSameDay($now)?'today':'tomorrow' }}</small>
+        <strong>{{ $next->format('h:i A') }} <small>PKT</small></strong>
+        <a href="/portal/mining" class="btn ghost">View mining windows <i data-lucide="arrow-right"></i></a>
+        @else
+        <strong>Mining disabled</strong><a href="/portal/plans">View plans</a>
+        @endif
+    @endif
+    <div class="pz-slots" aria-label="{{ $done }} of {{ count($windows) }} complete">
+        @foreach($windows as $key=>$w)<a href="/portal/mining" title="{{ $key }} PKT · {{ $w['status'] }}" aria-label="{{ $key }} PKT · {{ $w['status'] }}" data-state="{{ $w['status'] }}"></a>@endforeach
+        <small>{{ $done }}/{{ count($windows) }} today</small>
+    </div>
+</section>
+@else
 <section class="mining-console {{ $tab==='overview'?'compact':'' }}" data-mining data-now="{{ $now->timestamp }}" data-refresh="{{ $refresh->timestamp }}">
     @if($tab==='mining')
         <div class="mine {{ $running->isNotEmpty()?'energized':'' }}"><x-core/></div>
@@ -41,6 +70,7 @@
     </div>
 </section>
 @if($tab==='mining')<x-ad placement="mining" :plan="$plan"/>@endif
+<div class="pz-card pz-schedule">
 <div class="row"><h3>Mining windows</h3><small>Pakistan time · {{ $plan['minutes'] }} min per session</small></div>
 <progress value="{{ $done }}" max="{{ count($windows) }}" aria-label="Sessions completed today"></progress>
 <p>{{ $done }} of {{ count($windows) }} complete · {{ $available->count() }} available</p>
@@ -51,3 +81,5 @@
         @endif
     </div>
 @endforeach
+</div>
+@endif

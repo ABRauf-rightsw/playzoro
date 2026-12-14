@@ -35,6 +35,9 @@ class ReportService
         if (in_array($tab, ['security', 'audit'])) {
             $q->where('kind', $tab === 'security' ? 'security' : 'audit');
         }
+        if ($tab === 'redemptions') {
+            $q->with('user.wallet');
+        }
         if ($tab === 'plan-requests') {
             $q->with('user');
         }

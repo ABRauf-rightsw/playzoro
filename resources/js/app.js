@@ -1,8 +1,8 @@
 import './mining'
 import './schedule'
 import Alpine from 'alpinejs'
-import {createIcons,Check,ChevronDown,ArrowRight,ArrowUpRight,Bell,Menu,CirclePlay,ShieldCheck,Sparkles,Pickaxe,Gamepad2,Gift,Gem,Layers,Zap,Coins,Mail,Activity,CircleHelp,LayoutDashboard,Wallet,Headphones,User,CreditCard,Trophy,Users,History,ChevronRight,Award} from 'lucide'
-createIcons({icons:{Check,ChevronDown,ArrowRight,ArrowUpRight,Bell,Menu,CirclePlay,ShieldCheck,Sparkles,Pickaxe,Gamepad2,Gift,Gem,Layers,Zap,Coins,Mail,Activity,CircleHelp,LayoutDashboard,Wallet,Headphones,User,CreditCard,Trophy,Users,History,ChevronRight,Award}})
+import {createIcons,PanelLeft,LogOut,CalendarDays,X,Check,ChevronDown,ArrowRight,ArrowUpRight,Bell,Menu,CirclePlay,ShieldCheck,Sparkles,Pickaxe,Gamepad2,Gift,Gem,Layers,Zap,Coins,Mail,Activity,CircleHelp,LayoutDashboard,Wallet,Headphones,User,CreditCard,Trophy,Users,History,ChevronRight,Award} from 'lucide'
+createIcons({icons:{PanelLeft,LogOut,CalendarDays,X,Check,ChevronDown,ArrowRight,ArrowUpRight,Bell,Menu,CirclePlay,ShieldCheck,Sparkles,Pickaxe,Gamepad2,Gift,Gem,Layers,Zap,Coins,Mail,Activity,CircleHelp,LayoutDashboard,Wallet,Headphones,User,CreditCard,Trophy,Users,History,ChevronRight,Award}})
 window.Alpine=Alpine;Alpine.start()
 const core=document.querySelector('[data-core]')
 if(core && !document.body.classList.contains('still') && matchMedia('(min-width: 800px) and (prefers-reduced-motion: no-preference)').matches&&!navigator.connection?.saveData){

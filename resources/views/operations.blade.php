@@ -1,5 +1,5 @@
 <nav class="ops-links" aria-label="Manage">
-@foreach(['users'=>['users','Customers','Users',''],'plan-requests'=>['layers','Plan requests','Pending plan requests','?status=Pending'],'plans'=>['gem','Manage plans',null,''],'payments'=>['credit-card','Pending payments','Pending','?status=Pending'],'mining'=>['pickaxe','Mining now','Mining now','?state=running'],'tickets'=>['headphones','Support tickets',null,'']] as $section=>[$icon,$name,$metric,$query])
+@foreach(['users'=>['users','Customers','Users',''],'plan-requests'=>['layers','Plan requests','Pending plan requests','?status=Pending'],'plans'=>['gem','Manage plans',null,''],'redemptions'=>['wallet','Withdrawals','Pending withdrawals',''],'payments'=>['credit-card','Pending payments','Pending','?status=Pending'],'mining'=>['pickaxe','Mining now','Mining now','?state=running'],'tickets'=>['headphones','Support tickets',null,'']] as $section=>[$icon,$name,$metric,$query])
     @if(isset($nav[$section]))
         <a href="/admin/{{ $section }}{{ $query }}"><i data-lucide="{{ $icon }}"></i><span>{{ $name }}</span>@if($metric)<strong>{{ number_format($metrics[$metric]) }}</strong>@endif<i data-lucide="arrow-up-right"></i></a>
     @endif

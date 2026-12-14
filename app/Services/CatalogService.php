@@ -130,6 +130,9 @@ class CatalogService
         if ($kind === 'settings' && $settings['redemption'] && ! config('zoro.payouts')) {
             $fail('Operator clearance is required before redemption.');
         }
+        if ($kind === 'settings' && ! empty($item->settings['manual_wallets'])) {
+            $settings['manual_wallets'] = true;
+        }
         $item->settings = $settings;
         $item->save();
 

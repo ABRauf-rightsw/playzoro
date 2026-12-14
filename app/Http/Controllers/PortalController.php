@@ -47,7 +47,7 @@ class PortalController
         }
         $data += match ($tab) {
             'games' => ['records' => GameSession::whereUserId($u->id)->selectRaw("game_id, MAX(CASE WHEN status = 'finished' THEN score ELSE 0 END) AS best, SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS plays, SUM(CASE WHEN updated_at >= ? THEN reward ELSE 0 END) AS earned", [$today, $today])->groupBy('game_id')->get()->keyBy('game_id'), 'game' => $r->game ? Catalog::live('games')->whereSlug($r->game)->firstOrFail() : null],
-            'wallet' => ['requests' => Redemption::whereUserId($u->id)->latest()->paginate()],
+            'wallet' => ['channels' => PaymentService::channels($rules), 'remaining' => PaymentService::remaining($u, $rules), 'requests' => Redemption::whereUserId($u->id)->latest('id')->paginate(10, ['*'], 'withdrawals')->withQueryString()->fragment('withdraw')],
             'plans' => ['latestRequest' => PlanRequest::whereUserId($u->id)->latest('id')->first(), 'history' => $u->memberships()->latest('id')->paginate()],
             'payments' => ['requests' => Payment::whereUserId($u->id)->latest('id')->paginate()],
             'daily' => DailyRewardService::progress($u),
@@ -103,7 +103,8 @@ class PortalController
             case 'payment':PaymentService::submit($r);
                 break;
             case 'redeem':PaymentService::reserve($r);
-                break;
+
+                return redirect('/portal/wallet#withdraw')->with('ok', 'Withdrawal submitted for manual review. Your coins are reserved.');
             case 'read':$u->unreadNotifications()->when($r->id, fn ($q) => $q->whereKey($r->id))->update(['read_at' => now()]);
                 break;
             case 'protection':

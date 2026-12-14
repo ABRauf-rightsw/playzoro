@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\PortalController;
 use App\Models\Catalog;
+use App\Models\Log;
 use App\Models\Payment;
 use App\Models\PlanRequest;
 use App\Models\Redemption;
@@ -58,7 +59,7 @@ class PlatformTest extends TestCase
         config(['zoro.payouts' => true]);
         $method = Catalog::item('jazzcash');
         $method->update(['active' => true, 'settings' => ['payout' => true, 'receipt' => false, 'details' => 'test']]);
-        $data = ['method' => $method->id, 'account' => 'Test', 'amount' => 10];
+        $data = ['method' => $method->id, 'account' => '03001234567', 'amount' => 10];
         $this->actingAs($owner)->post('/action/redeem', $data)->assertRedirect();
         $this->assertEquals(0, $owner->wallet->fresh()->balance);
         $this->post('/action/redeem', $data)->assertSessionHasErrors('amount');
@@ -275,6 +276,68 @@ class PlatformTest extends TestCase
         $this->get('/portal/games?game=prism')->assertDontSee('data-break="game-break"', false);
         $ad['fields']['script'] = 'javascript:alert(1)';
         $this->actingAs($admin)->post('/admin/ads', $ad)->assertSessionHasErrors('fields');
+    }
+
+    public function test_manual_withdrawal_reserves_and_settles_once(): void
+    {
+        config(['zoro.payouts' => true]);
+        $user = $this->player();
+        $admin = $this->player(true);
+        $other = $this->player(true);
+        $settings = ['operation' => 'withdrawals', 'minimum' => 500, 'maximum' => 2000, 'daily' => 2000, 'fee_pkr' => 1, 'redemption' => 1];
+        $this->actingAs($user)->post('/admin/coin-rate', $settings)->assertForbidden();
+        $this->actingAs($admin)->post('/admin/coin-rate', $settings)->assertRedirect()->assertSessionHasNoErrors();
+        $this->get('/admin/coin-rate')->assertOk()->assertSee('Manual withdrawals');
+        $this->actingAs($user)->get('/portal/wallet')->assertOk()->assertSee('500 more coins');
+        WalletService::post($user, 1500, 'bonus', 'withdraw-test');
+        $data = ['method' => Catalog::item('easypaisa')->id, 'account' => '+923001234567', 'amount' => 1000];
+        foreach (['account' => 'bad', 'method' => 999999, 'amount' => 499] as $field => $value) {
+            $this->post('/action/redeem', [$field => $value] + $data)->assertSessionHasErrors($field);
+        }
+        $this->post('/action/redeem', ['amount' => 1600] + $data)->assertSessionHasErrors('amount');
+        $this->post('/action/redeem', $data)->assertSessionHasNoErrors();
+        $item = Redemption::sole();
+        $this->assertEquals(900, $item->paisa);
+        $this->assertEquals(1500, $item->balance_before);
+        $this->assertSame('03001234567', $item->account);
+        $url = '/decision/redemptions/'.$item->id;
+        $paid = ['status' => 'Paid', 'transfer_reference' => 'TX123456', 'transferred' => 1];
+        $this->post($url, $paid)->assertForbidden();
+        $this->actingAs($admin)->get('/admin/redemptions')->assertOk()->assertSee('Start review');
+        $this->post('/admin/coin-rate', ['coins_per_pkr' => 50])->assertRedirect();
+        $this->post($url, $paid)->assertStatus(409);
+        $this->post($url, ['status' => 'Under Review'])->assertRedirect();
+        $this->get('/admin/redemptions')->assertOk()->assertSee('03001234567')->assertSee('PKR 9.00');
+        $this->actingAs($user)->post($url, ['status' => 'Cancelled'])->assertStatus(409);
+        $this->actingAs($other)->post($url, $paid)->assertForbidden();
+        $this->actingAs($admin)->post($url, ['status' => 'Paid'])->assertSessionHasErrors(['transfer_reference', 'transferred']);
+        $this->post($url, $paid)->assertSessionHasNoErrors();
+        $this->post($url, $paid)->assertStatus(409);
+        $this->post($url, ['status' => 'Rejected'])->assertStatus(409);
+        $this->assertEquals(500, $user->wallet()->first()->balance);
+        $this->actingAs($user)->get('/portal/wallet')->assertOk()->assertSee('TX123456');
+        $this->post('/action/redeem', ['amount' => 500] + $data)->assertSessionHasNoErrors();
+        $this->post('/decision/redemptions/'.Redemption::max('id'), ['status' => 'Cancelled'])->assertRedirect();
+        $this->assertEquals(500, $user->wallet()->first()->balance);
+    }
+
+    public function test_admin_credit_is_positive_authorized_and_idempotent(): void
+    {
+        $admin = $this->player(true);
+        $user = $this->player();
+        $input = ['operation' => 'credit', 'id' => $user->id, 'amount' => 500, 'reason' => 'Event bonus', 'nonce' => (string) str()->uuid()];
+        $this->actingAs($user)->post('/admin/users', $input)->assertForbidden();
+        $this->actingAs($admin)->get('/admin/users')->assertOk()->assertSee('credit-'.$user->id)->assertDontSee('aria-controls="credit-'.$admin->id.'"', false);
+        $this->post('/admin/users', ['id' => $admin->id] + $input)->assertForbidden();
+        foreach ([0, -10, 1.5, 1000001] as $amount) {
+            $this->post('/admin/users', ['amount' => $amount] + $input)->assertSessionHasErrors('amount');
+        }
+        $this->post('/admin/users', ['reason' => ''] + $input)->assertSessionHasErrors('reason');
+        $this->post('/admin/users', $input)->assertRedirect()->assertSessionHasNoErrors();
+        $this->post('/admin/users', $input)->assertSessionHas('ok', 'This credit has already been processed.');
+        $this->assertEquals(500, $user->wallet()->first()->balance);
+        $this->assertDatabaseHas('wallet_transactions', ['user_id' => $user->id, 'amount' => 500, 'reason' => 'Event bonus', 'type' => 'admin credit']);
+        $this->assertEquals(1, Log::whereUserId($admin->id)->whereAction('Added 500 coins to user #'.$user->id)->count());
     }
 
     private function player(bool $admin = false)

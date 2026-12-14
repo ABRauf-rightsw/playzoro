@@ -9,6 +9,7 @@ use App\Models\Membership;
 use App\Models\MiningSession;
 use App\Models\Payment;
 use App\Models\PlanRequest;
+use App\Models\Redemption;
 use App\Models\Role;
 use App\Models\Ticket;
 use App\Models\User;
@@ -57,6 +58,7 @@ class AdminController
                 $metrics['Expiring in 7 days'] = $current->whereBetween('ends_at', [now(), now()->addWeek()])->count();
             }
             if (Gate::allows('finance')) {
+                $metrics['Pending withdrawals'] = Redemption::whereStatus('Pending')->count();
                 foreach (['Pending', 'Approved', 'Rejected'] as $s) {
                     $metrics[$s] = Payment::whereStatus($s)->count();
                 }
@@ -126,6 +128,22 @@ class AdminController
         $this->check($tab);
         DB::transaction(function () use ($r, $tab) {
             if ($tab === 'coin-rate') {
+                if ($r->input('operation') === 'withdrawals') {
+                    $r->validate(['minimum' => 'required|integer|between:1,10000000', 'maximum' => 'required|integer|gte:minimum|max:10000000', 'daily' => 'required|integer|gte:maximum|max:100000000', 'fee_pkr' => 'required|integer|between:0,1000000', 'redemption' => 'nullable|boolean']);
+                    $rules = Catalog::whereSlug('rules')->lockForUpdate()->firstOrFail();
+                    $values = ['manual_wallets' => true, 'redemption' => $r->boolean('redemption')];
+                    abort_if($values['redemption'] && ! config('zoro.payouts'), 403);
+                    foreach (['minimum', 'maximum', 'daily', 'fee_pkr'] as $field) {
+                        $values[$field] = $r->integer($field);
+                    }
+                    if ($values['redemption'] && intdiv($values['minimum'] * 100, $rules->settings['coins_per_pkr']) <= 100 * $values['fee_pkr']) {
+                        throw ValidationException::withMessages(['minimum' => 'The minimum must yield a positive payout after fees.']);
+                    }
+                    $rules->update(['settings' => array_replace($rules->settings, $values)]);
+                    $this->audit('Updated manual withdrawals', json_encode($values));
+
+                    return;
+                }
                 $r->validate(['coins_per_pkr' => 'required|integer|between:1,1000000']);
                 $rules = Catalog::whereSlug('rules')->lockForUpdate()->firstOrFail();
                 $rate = $r->integer('coins_per_pkr');
@@ -159,6 +177,20 @@ class AdminController
                     $u->role()->associate(Role::findOrFail($r->integer('role')));
                     $u->save();
                     break;
+                case 'credit':
+                    Gate::authorize('wallet');
+                    abort_if($self, 403);
+                    $r->validate(['amount' => 'required|integer|between:1,1000000', 'nonce' => 'required|uuid']);
+                    $amount = $r->integer('amount');
+                    $entry = WalletService::post($u, $amount, 'admin credit', 'credit:'.$r->user()->id.':'.$r->nonce, $r->reason);
+                    if ($entry->wasRecentlyCreated) {
+                        $this->audit('Added '.$amount.' coins to user #'.$u->id, 'Transaction #'.$entry->id.' · '.$r->reason);
+                    }
+                    $r->session()->flash('admin_message', $entry->wasRecentlyCreated
+                        ? number_format($amount).' coins added to '.$u->name.'. Balance: '.number_format($entry->balance).' coins.'
+                        : 'This credit has already been processed.');
+
+                    return;
                 case 'adjust':Gate::authorize('wallet');
                     abort_if($self, 403);
                     $r->validate(['amount' => 'required|integer|between:-1000000,1000000', 'nonce' => 'required|uuid']);
@@ -178,7 +210,7 @@ class AdminController
                     }
                     MembershipService::assign($u, $target->terms(), $r->reason);
                     $this->audit('Changed plan for user #'.$u->id, ($current?->terms['name'] ?? 'None').' to '.$target->name.' - '.$r->reason);
-                    $r->session()->flash('plan_message', $u->name.' is now on '.$target->name.'.');
+                    $r->session()->flash('admin_message', $u->name.' is now on '.$target->name.'.');
 
                     return;
                 case 'extend':Gate::authorize('plans');
@@ -200,6 +232,6 @@ class AdminController
             $this->audit($r->operation.' user #'.$u->id, $r->reason);
         });
 
-        return back()->with('ok', $r->session()->pull('plan_message', 'Changes saved.'));
+        return back()->with('ok', $r->session()->pull('admin_message', 'Changes saved.'));
     }
 }
