@@ -10,12 +10,14 @@ use App\Models\MiningSession;
 use App\Models\Payment;
 use App\Models\PlanRequest;
 use App\Models\Redemption;
+use App\Models\Referral;
 use App\Models\Role;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Models\WalletTransaction;
 use App\Services\CatalogService;
 use App\Services\MembershipService;
+use App\Services\ReferralService;
 use App\Services\ReportService;
 use App\Services\WalletService;
 use Illuminate\Http\Request;
@@ -97,6 +99,9 @@ class AdminController
         } elseif ($tab === 'health') {
             $data += ['health' => ['Database' => DB::connection()->getDriverName(), 'Last scheduler tick' => Cache::get('tick')?->diffForHumans() ?? 'Not seen', 'Queued' => DB::table('jobs')->count(), 'Failed' => DB::table('failed_jobs')->count()]];
         } else {
+            if ($tab === 'referrals') {
+                $data['rules'] = Catalog::rules();
+            }
             $q = ReportService::query($r, $tab);
             if ($r->export) {
                 $this->audit('Export '.$tab);
@@ -127,6 +132,25 @@ class AdminController
     {
         $this->check($tab);
         DB::transaction(function () use ($r, $tab) {
+            if ($tab === 'referrals') {
+                if ($r->has('review')) {
+                    $r->validate(['review' => 'required|integer|min:1']);
+                    $ref = Referral::findOrFail($r->integer('review'));
+                    $paid = ReferralService::reward($ref->friend_id);
+                    $this->audit('Reviewed referral #'.$ref->id, $paid ? 'Credited' : 'No change');
+                    $r->session()->flash('admin_message', $paid ? 'Referral credited.' : 'No credit issued. Already paid or requirements not met.');
+
+                    return;
+                }
+                $r->validate(['referrals' => 'nullable|boolean', 'referral_coins' => 'required|'.config('zoro.catalog.settings.referral_coins'), 'qualifying_sessions' => 'required|'.config('zoro.catalog.settings.qualifying_sessions')]);
+                $rules = Catalog::whereSlug('rules')->lockForUpdate()->firstOrFail();
+                $values = ['referrals' => $r->boolean('referrals'), 'referral_coins' => $r->integer('referral_coins'), 'qualifying_sessions' => $r->integer('qualifying_sessions')];
+                $rules->update(['settings' => array_replace($rules->settings, $values)]);
+                $this->audit('Updated referral settings', json_encode($values));
+                $r->session()->flash('admin_message', $values['referrals'] ? 'Referral rewards enabled.' : 'Referral rewards paused.');
+
+                return;
+            }
             if ($tab === 'coin-rate') {
                 if ($r->input('operation') === 'withdrawals') {
                     $r->validate(['minimum' => 'required|integer|between:1,10000000', 'maximum' => 'required|integer|gte:minimum|max:10000000', 'daily' => 'required|integer|gte:maximum|max:100000000', 'fee_pkr' => 'required|integer|between:0,1000000', 'redemption' => 'nullable|boolean']);

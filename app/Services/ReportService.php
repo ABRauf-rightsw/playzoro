@@ -35,6 +35,14 @@ class ReportService
         if (in_array($tab, ['security', 'audit'])) {
             $q->where('kind', $tab === 'security' ? 'security' : 'audit');
         }
+        if ($tab === 'referrals') {
+            $q->with(['user', 'friend', 'credit'])->withCount('completedSessions');
+            if ($r->state === 'paid') {
+                $q->whereNotNull('rewarded_at');
+            } elseif ($r->state === 'pending') {
+                $q->whereNull('rewarded_at');
+            }
+        }
         if ($tab === 'redemptions') {
             $q->with('user.wallet');
         }
@@ -87,6 +95,11 @@ class ReportService
         }
         if ($r->filled('q')) {
             $q->where(function ($q) use ($columns, $r) {
+                if ($q->getModel() instanceof Referral) {
+                    foreach (['user', 'friend'] as $relation) {
+                        $q->orWhereHas($relation, fn ($player) => $player->where('name', 'like', '%'.$r->q.'%')->orWhere('email', 'like', '%'.$r->q.'%'));
+                    }
+                }
                 if ($q->getModel() instanceof PlanRequest) {
                     $q->whereHas('user', fn ($player) => $player->where('name', 'like', '%'.$r->q.'%')->orWhere('email', 'like', '%'.$r->q.'%'));
                 }
@@ -102,6 +115,9 @@ class ReportService
     public static function row($item)
     {
         $row = collect($item->attributesToArray())->except(['password', 'remember_token', 'token', 'challenge', 'rules', 'terms', 'method', 'receipt', 'avatar', 'code', 'account', 'ip', 'detail']);
+        if ($item instanceof Referral) {
+            $row->put('inviter', $item->user?->name)->put('friend', $item->friend?->name)->put('credited_coins', $item->credit?->amount ?? 0);
+        }
         foreach ($row as $key => $v) {
             if (str_ends_with($key, '_at') && $v) {
                 $row[$key] = Carbon::parse($v)->tz(config('zoro.zone'))->format('d M Y H:i');

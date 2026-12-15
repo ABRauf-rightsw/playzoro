@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Catalog;
 use Illuminate\Foundation\Http\FormRequest;
 
 class RegisterRequest extends FormRequest
@@ -19,6 +20,6 @@ class RegisterRequest extends FormRequest
 
     public function rules(): array
     {
-        return ['name' => 'required|string|max:80', 'email' => 'required|email|max:180|unique:users', 'phone' => ['required', 'regex:/^\+923\d{9}$/D', 'unique:users'], 'password' => 'required|string|min:10|max:72|confirmed', 'terms' => 'accepted', 'ref' => 'nullable|string|exists:users,code'];
+        return ['name' => 'required|string|max:80', 'email' => 'required|email|max:180|unique:users', 'phone' => ['required', 'regex:/^\+923\d{9}$/D', 'unique:users'], 'password' => 'required|string|min:10|max:72|confirmed', 'terms' => 'accepted', 'ref' => Catalog::rules()['referrals'] ? 'nullable|string|max:64' : 'exclude'];
     }
 }

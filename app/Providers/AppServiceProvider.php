@@ -6,7 +6,9 @@ use App\Models\Catalog;
 use App\Models\Log;
 use App\Models\PlanRequest;
 use App\Models\User;
+use App\Services\ReferralService;
 use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\Verified;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\View;
@@ -22,6 +24,9 @@ class AppServiceProvider extends ServiceProvider
         }
         Gate::define('review-plan-request', fn (User $user, PlanRequest $item) => $user->can('plans')
             && ($user->id != $item->user_id || in_array($user->role?->name, ['Administrator', 'Super Administrator'], true)));
+        Event::listen(Verified::class, function ($event) {
+            ReferralService::verified($event->user);
+        });
         Event::listen(Login::class, function ($event) {
             Log::create(['user_id' => $event->user->id, 'kind' => 'login', 'action' => 'Signed in', 'ip' => request()->ip(), 'detail' => substr(request()->userAgent() ?? '', 0, 200)]);
         });

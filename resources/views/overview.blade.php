@@ -45,6 +45,9 @@
             @endforeach
         </div>
         @endif
+        @if($rules['referrals'])
+        <a class="pz-reward pz-card" href="/portal/referrals"><i data-lucide="users"></i><b>Invite friends</b><span>{{ number_format($rules['referral_coins']) }} coins per referral</span><i data-lucide="arrow-right"></i></a>
+        @endif
         <a class="pz-reward pz-card" href="/portal/daily"><i data-lucide="gift"></i><b>Daily rewards</b><span>View challenges</span><i data-lucide="arrow-right"></i></a>
     </div>
     <div class="pz-card pz-recent">@include('player-ledger')</div>

@@ -19,6 +19,7 @@ use App\Services\GameService;
 use App\Services\MembershipService;
 use App\Services\MiningService;
 use App\Services\WalletService;
+use Illuminate\Auth\Events\Verified;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
@@ -369,6 +370,78 @@ class PlatformTest extends TestCase
         unset($input['active']);
         $this->actingAs($admin)->post('/admin/ads', $input)->assertSessionHasNoErrors();
         $this->actingAs($player)->get('/portal')->assertDontSee('data-break="mining-start"', false);
+    }
+
+    public function test_admin_configures_referral_and_invite_registration_credits_once(): void
+    {
+        config(['zoro.email_verification' => false]);
+        $admin = $this->player(true);
+        $owner = $this->player();
+        $owner->forceFill(['email_verified_at' => null, 'code' => 'INVITE123'])->save();
+        $settings = ['referrals' => 1, 'referral_coins' => 25, 'qualifying_sessions' => 0];
+        $this->actingAs($owner)->post('/admin/referrals', $settings)->assertForbidden();
+        $this->actingAs($admin)->post('/admin/referrals', ['referral_coins' => 0] + $settings)->assertSessionHasErrors('referral_coins');
+        $this->post('/admin/referrals', $settings)->assertSessionHasNoErrors()->assertRedirect();
+        $this->post('/logout');
+        $data = ['name' => 'New Player', 'email' => 'invite@example.test', 'phone' => '03009999999', 'password' => 'test-secure-123', 'password_confirmation' => 'test-secure-123', 'terms' => 1];
+        $this->get('/register?ref=INVITE123')->assertSee('INVITE123');
+        $this->post('/register', ['ref' => 'invalid'] + $data)->assertSessionHasErrors('ref');
+        $this->post('/register', ['ref' => 'invite123'] + $data)->assertRedirect('/portal');
+        $ref = Referral::sole();
+        $this->assertNotNull($ref->rewarded_at);
+        $this->assertEquals(25, $owner->wallet()->value('balance'));
+        $this->actingAs($admin)->post('/admin/referrals', ['referral_coins' => 55] + $settings)->assertSessionHasNoErrors();
+        $this->post('/admin/referrals', ['review' => $ref->id])->assertSessionHasNoErrors();
+        $this->assertEquals(25, $owner->wallet()->value('balance'));
+        $this->get('/admin/referrals?q=invite@example.test&state=paid')->assertOk()->assertSee('New Player')->assertSee('+25 coins');
+        $this->actingAs($owner)->get('/portal/referrals')->assertOk()->assertSee('+25 coins')->assertSee('55 coins')->assertSee('/register?ref=INVITE123');
+    }
+
+    public function test_referral_waits_for_required_email_verification_and_respects_pause(): void
+    {
+        config(['zoro.email_verification' => true]);
+        $admin = $this->player(true);
+        $owner = $this->player();
+        $friend = $this->player();
+        $friend->forceFill(['email_verified_at' => null])->save();
+        $ref = Referral::create(['user_id' => $owner->id, 'friend_id' => $friend->id]);
+        $settings = ['referral_coins' => 12, 'qualifying_sessions' => 0];
+        $this->actingAs($admin)->post('/admin/referrals', ['referrals' => 1] + $settings)->assertSessionHasNoErrors();
+        $this->post('/admin/referrals', ['review' => $ref->id]);
+        $this->assertNull($ref->fresh()->rewarded_at);
+        $this->post('/admin/referrals', $settings)->assertSessionHasNoErrors();
+        $friend->markEmailAsVerified();
+        event(new Verified($friend));
+        $this->assertNull($ref->fresh()->rewarded_at);
+        $this->post('/admin/referrals', ['referrals' => 1] + $settings);
+        event(new Verified($friend));
+        $this->assertEquals(12, $owner->wallet()->value('balance'));
+    }
+
+    public function test_referral_unverified_friend_progress_rewards_once_when_email_checks_are_off(): void
+    {
+        config(['zoro.email_verification' => false]);
+        $this->travelTo('2026-12-10 05:00:00 UTC');
+        $owner = $this->player();
+        $owner->forceFill(['email_verified_at' => null])->save();
+        $this->actingAs($this->player(true))->post('/admin/referrals', ['referrals' => 1, 'referral_coins' => 17, 'qualifying_sessions' => 2])->assertSessionHasNoErrors();
+        $this->post('/logout');
+        $data = ['name' => 'My friend', 'email' => 'another@example.test', 'phone' => '03001231234', 'password' => 'test-secure-123', 'password_confirmation' => 'test-secure-123', 'terms' => 1, 'ref' => $owner->code];
+        $this->post('/register', $data)->assertRedirect('/portal');
+        $friend = User::whereEmail($data['email'])->firstOrFail();
+        MiningService::start($friend, '10:00');
+        $this->travel(1)->hours();
+        MiningService::complete();
+        $this->assertEquals(0, $owner->wallet()->value('balance'));
+        $this->actingAs($owner)->get('/portal/referrals')->assertSee('1/2 sessions');
+        $this->travel(1)->hours();
+        MiningService::start($friend, '12:00');
+        $this->travel(1)->hours();
+        MiningService::complete();
+        MiningService::complete();
+        $this->assertEquals(17, $owner->wallet()->value('balance'));
+        $this->assertDatabaseHas('wallet_transactions', ['user_id' => $owner->id, 'type' => 'referral', 'amount' => 17, 'reference' => 'friend:'.$friend->id]);
+        $this->get('/portal/referrals')->assertSee('+17 coins');
     }
 
     private function player(bool $admin = false)

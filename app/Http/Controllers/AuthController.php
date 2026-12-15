@@ -3,13 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\RegisterRequest;
-use App\Models\Catalog;
 use App\Models\Log;
-use App\Models\Referral;
 use App\Models\Role;
 use App\Models\User;
 use App\Notifications\LoginCode;
 use App\Services\MembershipService;
+use App\Services\ReferralService;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\Request;
@@ -29,11 +28,7 @@ class AuthController
             $u->save();
             $u->wallet()->create();
             MembershipService::current($u);
-            if ($r->ref && Catalog::rules()['referrals']) {
-                $owner = User::whereCode($r->ref)->whereSuspended(false)->firstOrFail();
-                abort_if($owner->is($u), 422);
-                Referral::create(['user_id' => $owner->id, 'friend_id' => $u->id]);
-            }
+            ReferralService::invite($u, $r->validated('ref'));
 
             return $u;
         });

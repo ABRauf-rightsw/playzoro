@@ -9,7 +9,6 @@ use App\Models\MiningSession;
 use App\Models\Payment;
 use App\Models\PlanRequest;
 use App\Models\Redemption;
-use App\Models\Referral;
 use App\Models\Reply;
 use App\Models\Ticket;
 use App\Models\WalletTransaction;
@@ -19,6 +18,7 @@ use App\Services\MembershipService;
 use App\Services\MiningService;
 use App\Services\PaymentService;
 use App\Services\PlanRequestService;
+use App\Services\ReferralService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -51,7 +51,7 @@ class PortalController
             'plans' => ['latestRequest' => PlanRequest::whereUserId($u->id)->latest('id')->first(), 'history' => $u->memberships()->latest('id')->paginate()],
             'payments' => ['requests' => Payment::whereUserId($u->id)->latest('id')->paginate()],
             'daily' => DailyRewardService::progress($u),
-            'referrals' => ['friends' => Referral::whereUserId($u->id)->with('friend')->latest()->paginate()],
+            'referrals' => ReferralService::dashboard($u),
             'notifications' => ['alerts' => $u->notifications()->paginate()],
             'profile' => ['sessions' => DB::table('sessions')->whereUserId($u->id)->get(), 'history' => Log::whereUserId($u->id)->whereKind('login')->latest()->limit(10)->get()],
             'support' => ['tickets' => Ticket::whereUserId($u->id)->with('replies.user')->latest('updated_at')->paginate()],

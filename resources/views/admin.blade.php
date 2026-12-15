@@ -17,9 +17,25 @@
 @if($tab==='media')<img class="max-w-48" src="{{ $item->settings['path'] }}" alt="">@endif
 @include('editor',['item'=>$item])</details>@endforeach
 @else
+@if($tab==='referrals')
+<article>
+    <div class="row"><h3>Referral rewards</h3><strong>{{ $rules['referrals']?'Enabled':'Paused' }}</strong></div>
+    <form method="post" action="/admin/referrals">@csrf
+        <div class="grid md:grid-cols-2 gap-4">
+            <label>Coins per referral<input type="number" name="referral_coins" required min="1" max="1000000" value="{{ old('referral_coins',$rules['referral_coins']) }}"></label>
+            <label>Required mining sessions<input type="number" name="qualifying_sessions" required min="0" max="1000" value="{{ old('qualifying_sessions',$rules['qualifying_sessions']) }}"></label>
+        </div>
+        <small>Set 0 to reward signups. Otherwise, only completed sessions that earned coins count. @if(config('zoro.email_verification'))Both accounts must verify their email.@else Email verification is off. Requiring a session helps limit fake signups. @endif</small>
+        <small>Changes apply to new and pending referrals. Recheck an older invite to credit it if eligible. Paid rewards stay unchanged.</small>
+        <label><input type="checkbox" name="referrals" value="1" @checked(old('referral_coins')!==null?old('referrals'):$rules['referrals'])> Enable referrals</label>
+        <button>Save referral settings</button>
+    </form>
+</article>
+@endif
 <form class="filters"><label>Period<select name="period"><option value="">Custom or all</option>@foreach(['today','yesterday','week','month','quarter','year'] as $period)<option value="{{ $period }}" @selected(request('period')===$period)>{{ ucfirst($period) }}</option>@endforeach</select></label>
 @if($tab==='users')<label>Account<select name="state"><option value="">Any</option>@foreach(['active','suspended'] as $state)<option @selected(request('state')===$state)>{{ $state }}</option>@endforeach</select></label>@endif
 @if($tab==='mining')<label>Session<select name="state"><option value="">Any status</option>@foreach(['running'=>'Mining in progress','waiting'=>'Awaiting settlement','completed'=>'Completed'] as $value=>$title)<option value="{{ $value }}" @selected(request('state')===$value)>{{ $title }}</option>@endforeach</select></label>@endif
+@if($tab==='referrals')<label>Reward<select name="state"><option value="">All</option><option value="pending" @selected(request('state')==='pending')>Pending</option><option value="paid" @selected(request('state')==='paid')>Paid</option></select></label>@endif
 <label>Search<input name="q" value="{{ request('q') }}"></label>
 @foreach(['from','to'] as $key)<label>{{ ucfirst($key) }}<input name="{{ $key }}" type="date" value="{{ request($key) }}"></label>@endforeach
 @foreach(['ad_id'=>['ad-events'],'game_id'=>['rounds'],'user_id'=>['plan-requests','payments','memberships','wallets','rounds','mining','transactions','claims','tickets','referrals','redemptions','security','audit'],'plan_id'=>['plan-requests','payments','memberships'],'type'=>['transactions'],'status'=>['plan-requests','payments','rounds','tickets','redemptions']] as $key=>$tabs)@if(in_array($tab,$tabs))<label>{{ str($key)->headline() }}<input name="{{ $key }}" value="{{ request($key) }}"></label>@endif @endforeach
@@ -28,6 +44,19 @@
 @if($tab==='tickets')@include('tickets',['tickets'=>$rows])
 @else
 @forelse($rows as $row)
+@if($tab==='referrals')
+    <article>
+        <div class="row"><b>#{{ $row->user_id }} {{ $row->user?->name }} invited #{{ $row->friend_id }} {{ $row->friend?->name }}</b>
+        <strong>{{ $row->rewarded_at?'Paid · +'.number_format($row->credit?->amount??0).' coins':'Pending' }}</strong></div>
+        <small>Joined {{ $row->created_at->tz(config('zoro.zone'))->format('d M Y, H:i') }} PKT · {{ $row->completed_sessions_count }} rewarded sessions</small>
+        @if($row->rewarded_at)
+            <p>Credited {{ $row->rewarded_at->tz(config('zoro.zone'))->format('d M Y, H:i') }} PKT · Transaction #{{ $row->credit?->id }}</p>
+        @elseif($rules['referrals'])
+            <x-submit path="/admin/referrals" :fields="['review'=>$row->id]" class="ghost">Recheck &amp; credit if eligible</x-submit>
+        @endif
+    </article>
+    @continue
+@endif
 @if($tab==='redemptions')
     @include('withdrawal-review')
     @continue

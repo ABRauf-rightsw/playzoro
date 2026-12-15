@@ -77,9 +77,57 @@
 <div class="pz-card pz-list"><form class="filters"><select aria-label="Category" name="category">@foreach($rules['rankings'] as $c)<option @selected($category===$c)>{{ $c }}</option>@endforeach</select><select aria-label="Period" name="period">@foreach(['day','week','month','all'] as $v)<option @selected($period===$v)>{{ $v }}</option>@endforeach</select><button>Show rankings</button></form>
 @forelse($leaders as $leader)<div class="line row"><b>#{{ $loop->iteration }}</b><span class="avatar">{{ mb_substr($leader->user->name,0,1) }}</span>{{ $leader->user->alias }}<strong>{{ $leader->points }}</strong></div>@empty<div class="pz-empty"><i data-lucide="trophy"></i>No rankings yet.</div>@endforelse</div> @break
 @case('referrals')
-<div class="pz-card pz-note"><i data-lucide="users"></i>
-@if($rules['referrals'])<p>Share your link. Both accounts must be verified. Earn {{ $rules['referral_coins'] }} coins after {{ $rules['qualifying_sessions'] }} completed sessions.</p><div class="copy-link" x-data="{label:'Copy link'}"><input aria-label="Referral link" x-ref="link" readonly value="{{ url('/register?ref='.$me->code) }}"><button type="button" x-text="label" @click="async () => { try { await navigator.clipboard.writeText($refs.link.value); label='Copied' } catch { $refs.link.select(); label='Select and copy' } }">Copy link</button></div>@else<p>Referrals are disabled.</p>@endif
-</div><h3>{{ $friends->total() }} referrals</h3>@foreach($friends as $f)<div class="line">{{ $f->friend?->alias ?? 'Former player' }} · {{ $f->rewarded_at?'Qualified':'Pending' }}</div>@endforeach{{ $friends->links() }}@break
+<section class="pz-card pz-note">
+    <i data-lucide="users"></i>
+    @if($rules['referrals'])
+        <h3>Earn {{ number_format($rules['referral_coins']) }} coins per referral</h3>
+        <p>Share your link or code. You earn one reward per friend
+            @if($rules['qualifying_sessions'])
+                after they complete {{ $rules['qualifying_sessions'] }} {{ str('mining session')->plural($rules['qualifying_sessions']) }} that earn coins.
+            @else
+                when they sign up.
+            @endif
+            @if(config('zoro.email_verification')) Both accounts must have verified email addresses. @endif
+        </p>
+        <small>Your referral code</small><strong>{{ $me->code }}</strong>
+        <div class="copy-link" style="width:100%;max-width:620px;flex-wrap:wrap" x-data="{label:'Copy link'}">
+            <input style="min-width:0;flex:1 1 180px" aria-label="Referral link" x-ref="link" readonly value="{{ route('register',['ref'=>$me->code]) }}">
+            <button type="button" x-text="label" @click="async () => { try { await navigator.clipboard.writeText($refs.link.value); label='Copied' } catch { $refs.link.select(); label='Select and copy' } }">Copy link</button>
+        </div>
+    @else
+        <h3>Referrals are paused</h3><p>Your previous rewards remain in your wallet history.</p>
+    @endif
+</section>
+<div class="pz-wallet-summary pz-card">
+    <div><small>Invited</small><strong>{{ $friends->total() }}</strong></div>
+    <div><small>Rewarded</small><strong>{{ $rewarded }}</strong></div>
+    <div><small>Coins earned</small><strong>{{ number_format($earnedCoins) }}</strong></div>
+</div>
+<section class="pz-card">
+    <div class="pz-heading"><h3>Referral history</h3><small>{{ $friends->total()-$rewarded }} pending</small></div>
+    @forelse($friends as $f)
+        <div class="row line">
+            <div><b>{{ $f->friend?->alias ?? 'Former player' }}</b><br><small>Joined {{ $f->created_at->tz(config('zoro.zone'))->format('d M Y') }}</small></div>
+            @if($f->rewarded_at)
+                <div><strong>+{{ number_format($f->credit?->amount??0) }} coins</strong><br><small>Paid {{ $f->rewarded_at->tz(config('zoro.zone'))->format('d M Y') }}</small></div>
+            @elseif(!$rules['referrals'])
+                <small>Paused</small>
+            @elseif($f->friend?->suspended || !$f->friend)
+                <small>Pending</small>
+            @elseif(config('zoro.email_verification') && !$f->friend->hasVerifiedEmail())
+                <small>Awaiting verification</small>
+            @elseif($f->completed_sessions_count < $rules['qualifying_sessions'])
+                <small>Pending · {{ $f->completed_sessions_count }}/{{ $rules['qualifying_sessions'] }} sessions</small>
+            @else
+                <small>Pending review</small>
+            @endif
+        </div>
+    @empty
+        <p>No invites yet.</p>
+    @endforelse
+    {{ $friends->links() }}
+</section>
+@break
 @case('notifications')
 @include('news')
 <div class="pz-card pz-list">

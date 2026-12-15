@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\Catalog;
 use App\Models\MiningSession;
-use App\Models\Referral;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -73,9 +72,8 @@ class MiningService
                     }
                     $r->completed_at = now();
                     $r->save();
-                    if ($rules['referrals'] && $u->hasVerifiedEmail() && ($ref = Referral::whereFriendId($u->id)->whereNull('rewarded_at')->lockForUpdate()->first()) && $ref->user_id !== $u->id && ! $ref->user->suspended && $ref->user->hasVerifiedEmail() && MiningSession::whereUserId($u->id)->whereNotNull('completed_at')->where('reward', '>', 0)->count() >= $rules['qualifying_sessions']) {
-                        WalletService::post($ref->user, $rules['referral_coins'], 'referral', 'friend:'.$u->id);
-                        $ref->update(['rewarded_at' => now()]);
+                    if ($rules['referrals']) {
+                        ReferralService::reward($u->id);
                     }
                 }, 3);
             }
